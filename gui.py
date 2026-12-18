@@ -792,6 +792,461 @@ class NavButton(QtWidgets.QPushButton):
                    Qt.AlignVCenter | Qt.AlignLeft, self.text())
 
 
+# ---------------------------------------------------------------------------
+# Core Pulsar widgets (contract-preserved)
+# ---------------------------------------------------------------------------
+class ControllerView(QtWidgets.QWidget):
+    """Paints a glossy dark-glass miniature of the phone layout from live state."""
+    W, H = 520, 270
+
+    def __init__(self, color):
+        super().__init__()
+        self.color = QtGui.QColor(color)
+        self.buttons = self.lx = self.ly = 0
+        self.connected = False
+        self.cfg = {}
+        self.setMinimumSize(280, 136)
+        self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
+
+    def set_state(self, buttons, lx, ly):
+        if (buttons, lx, ly) != (self.buttons, self.lx, self.ly):
+            self.buttons, self.lx, self.ly = buttons, lx, ly
+            self.update()
+
+    def set_connected(self, on, cfg=None):
+        self.connected = on
+        self.cfg = cfg or {}
+        if not on:
+            self.buttons = self.lx = self.ly = 0
+        self.update()
+
+    def _on(self, name):
+        return bool(self.buttons & BIT[name])
+
+    def _paint_glow(self, p, center, radius, color, alpha):
+        g = QtGui.QRadialGradient(center, radius)
+        c0 = QtGui.QColor(color)
+        c0.setAlpha(alpha)
+        c1 = QtGui.QColor(color)
+        c1.setAlpha(0)
+        g.setColorAt(0.0, c0)
+        g.setColorAt(1.0, c1)
+        p.setPen(Qt.NoPen)
+        p.setBrush(g)
+        p.drawEllipse(center, radius, radius)
+
+    def paintEvent(self, _):
+        p = QtGui.QPainter(self)
+        p.setRenderHint(QtGui.QPainter.Antialiasing)
+        k = min(self.width() / self.W, self.height() / self.H)
+        p.translate((self.width() - self.W * k) / 2, (self.height() - self.H * k) / 2)
+        p.scale(k, k)
+        lefty = bool(self.cfg.get("lefty"))
+        mx = (lambda x: self.W - x) if lefty else (lambda x: x)
+        live = self.connected
+        active_red = QtGui.QColor(ACCENT)
+
+        # Soft ambient halo behind controller wells (painted directly for 60Hz+ smoothness)
+        halo_alpha = 46 if live else 22
+        for cx in (148, 372):
+            self._paint_glow(p, QPointF(cx, 144), 135, QtGui.QColor("#ffffff"), halo_alpha)
+
+        # Pill-shaped obsidian glass body
+        body = QtGui.QPainterPath()
+        body.addRoundedRect(QRectF(24, 28, 472, 228), 114, 114)
+        bg = QtGui.QLinearGradient(0, 28, 0, 256)
+        bg.setColorAt(0.0, QtGui.QColor(40, 42, 50, 240))
+        bg.setColorAt(0.35, QtGui.QColor(20, 21, 26, 245))
+        bg.setColorAt(1.0, QtGui.QColor(9, 9, 12, 250))
+        p.fillPath(body, bg)
+
+        # Specular rim highlight
+        rim = QtGui.QLinearGradient(0, 28, 0, 256)
+        rim.setColorAt(0.0, QtGui.QColor(255, 255, 255, 125 if live else 55))
+        rim.setColorAt(0.5, QtGui.QColor(255, 255, 255, 36 if live else 18))
+        rim.setColorAt(1.0, QtGui.QColor(255, 255, 255, 22 if live else 12))
+        p.setPen(QtGui.QPen(rim, 2.0))
+        p.drawPath(body)
+
+        # Shoulders
+        if self.cfg.get("shoulders"):
+            for name, cx in (("l", mx(138)), ("r", mx(382))):
+                on = self._on(name)
+                r = QRectF(cx - 72, 6, 144, 20)
+                if on:
+                    self._paint_glow(p, QPointF(cx, 16), 44, active_red, 110)
+                p.setPen(QtGui.QPen(QtGui.QColor(255, 255, 255, 80 if on else 32), 1.2))
+                p.setBrush(active_red if on else QtGui.QColor(28, 29, 36, 230))
+                p.drawRoundedRect(r, 9, 9)
+                p.setPen(QtGui.QColor("#ffffff" if on else MUTED))
+                p.setFont(_ui_font(10, QtGui.QFont.Bold))
+                p.drawText(r, Qt.AlignCenter, name.upper())
+
+        # Left and right recessed circular wells
+        lc, rc = QPointF(mx(138), 142), QPointF(mx(382), 142)
+        for c in (lc, rc):
+            well = QtGui.QRadialGradient(c, 92)
+            well.setColorAt(0.0, QtGui.QColor(5, 5, 8, 235))
+            well.setColorAt(0.85, QtGui.QColor(11, 11, 15, 235))
+            well.setColorAt(1.0, QtGui.QColor(26, 27, 34, 180))
+            p.setPen(QtGui.QPen(QtGui.QColor(255, 255, 255, 20), 1.2))
+            p.setBrush(well)
+            p.drawEllipse(c, 88, 88)
+
+        # Direction control (analog stick or D-pad)
+        if self.cfg.get("stick") == "analog":
+            p.setPen(QtGui.QPen(QtGui.QColor(255, 255, 255, 26), 1.6))
+            p.setBrush(Qt.NoBrush)
+            p.drawEllipse(lc, 62, 62)
+            p.setPen(QtGui.QPen(QtGui.QColor(255, 255, 255, 16), 1.2))
+            p.drawEllipse(lc, 48, 48)
+            off = QPointF(self.lx / 127.0 * 34, self.ly / 127.0 * 34)
+            knob = lc + off
+            moving = bool(self.lx or self.ly)
+            if moving:
+                self._paint_glow(p, knob, 48, active_red, 125)
+            kg = QtGui.QRadialGradient(knob - QPointF(9, 10), 42)
+            kg.setColorAt(0.0, QtGui.QColor("#3c3f4a"))
+            kg.setColorAt(0.6, QtGui.QColor("#1c1d24"))
+            kg.setColorAt(1.0, QtGui.QColor("#0d0d11"))
+            p.setBrush(kg)
+            p.setPen(QtGui.QPen(active_red if moving else QtGui.QColor(255, 255, 255, 55), 2.5 if moving else 1.5))
+            p.drawEllipse(knob, 31, 31)
+            # Inner cap ring
+            p.setPen(QtGui.QPen(QtGui.QColor(255, 255, 255, 26), 1.0))
+            p.setBrush(Qt.NoBrush)
+            p.drawEllipse(knob, 21, 21)
+        else:
+            arms = {
+                "up": QRectF(-18, -62, 36, 46),
+                "down": QRectF(-18, 16, 36, 46),
+                "left": QRectF(-62, -18, 46, 36),
+                "right": QRectF(16, -18, 46, 36),
+            }
+            for name, rect in arms.items():
+                on = self._on(name)
+                tr = rect.translated(lc)
+                if on:
+                    self._paint_glow(p, tr.center(), 36, active_red, 130)
+                p.setPen(QtGui.QPen(QtGui.QColor(255, 255, 255, 90 if on else 34), 1.2))
+                p.setBrush(active_red if on else QtGui.QColor("#262832"))
+                p.drawRoundedRect(tr, 8, 8)
+            p.setPen(Qt.NoPen)
+            p.setBrush(QtGui.QColor("#22242d"))
+            p.drawRect(QRectF(-19, -19, 38, 38).translated(lc))
+            p.setBrush(QtGui.QColor("#16171e"))
+            p.setPen(QtGui.QPen(QtGui.QColor(255, 255, 255, 28), 1.0))
+            p.drawEllipse(lc, 10, 10)
+
+        # Face buttons (Y yellow, X blue, B red, A green)
+        for name, (dx, dy) in {"y": (0, -49), "x": (-49, 0), "b": (49, 0), "a": (0, 49)}.items():
+            c = rc + QPointF(dx, dy)
+            on = self._on(name)
+            col = QtGui.QColor(FACE[name])
+            self._paint_glow(p, c, 44 if on else 34, col, 135 if on else (42 if live else 16))
+            if on:
+                p.setPen(QtGui.QPen(QtGui.QColor(255, 255, 255, 220), 2.8))
+                p.setBrush(Qt.NoBrush)
+                p.drawEllipse(c, 29, 29)
+            btn_g = QtGui.QRadialGradient(c - QPointF(7, 9), 34)
+            btn_g.setColorAt(0.0, col.lighter(145 if on else 120))
+            btn_g.setColorAt(0.55, col if on else col.darker(115))
+            btn_g.setColorAt(1.0, col.darker(150 if on else 185))
+            p.setPen(QtGui.QPen(QtGui.QColor(255, 255, 255, 110 if on else 55), 1.2))
+            p.setBrush(btn_g)
+            p.drawEllipse(c, 25, 25)
+            p.setPen(QtGui.QColor("#ffffff"))
+            p.setFont(_ui_font(15, QtGui.QFont.Bold))
+            p.drawText(QRectF(c.x() - 25, c.y() - 25, 50, 50), Qt.AlignCenter, name.upper())
+
+        # Select / Start tilted pills
+        for name, x in (("select", 232), ("start", 288)):
+            on = self._on(name)
+            p.save()
+            p.translate(x, 226)
+            p.rotate(-22)
+            if on:
+                self._paint_glow(p, QPointF(0, 0), 26, active_red, 135)
+            p.setPen(QtGui.QPen(QtGui.QColor(255, 255, 255, 85 if on else 28), 1.0))
+            p.setBrush(active_red if on else QtGui.QColor("#1e2028"))
+            p.drawRoundedRect(QRectF(-20, -6.5, 40, 13), 6.5, 6.5)
+            p.restore()
+
+        # Waiting / Reconnecting frosted glass overlay pill
+        if not live:
+            p.setPen(Qt.NoPen)
+            p.setBrush(QtGui.QColor(5, 5, 8, 150))
+            p.drawPath(body)
+            pill = QRectF(146, 118, 228, 46)
+            p.setBrush(QtGui.QColor(18, 19, 25, 232))
+            p.setPen(QtGui.QPen(QtGui.QColor(255, 255, 255, 44), 1.2))
+            p.drawRoundedRect(pill, 16, 16)
+            pm = _pixmap_icon(_ico_phone, 17, TEXT)
+            p.drawPixmap(int(pill.left() + 18), int(pill.center().y() - 8.5), pm)
+            p.setPen(QtGui.QColor(TEXT))
+            p.setFont(_ui_font(14, QtGui.QFont.DemiBold))
+            p.drawText(QRectF(pill.left() + 40, pill.top(), pill.width() - 48, pill.height()),
+                       Qt.AlignVCenter | Qt.AlignLeft, "Waiting for a phone")
+
+
+class QrWidget(QtWidgets.QWidget):
+    """QR code tile with white ambient halo, 4 corner brackets, and lobby-full dim overlay."""
+
+    def __init__(self):
+        super().__init__()
+        self.text = ""
+        self.dim_text = ""
+        self.setMinimumSize(176, 176)
+        self.setMaximumSize(244, 244)
+        self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
+
+    def hasHeightForWidth(self):
+        return True
+
+    def heightForWidth(self, w):
+        return w
+
+    def sizeHint(self):
+        return QtCore.QSize(216, 216)
+
+    def set_text(self, text):
+        self.text = text
+        self.update()
+
+    def set_dim(self, text):
+        self.dim_text = text
+        self.update()
+
+    def paintEvent(self, _):
+        p = QtGui.QPainter(self)
+        p.setRenderHint(QtGui.QPainter.Antialiasing)
+        side = min(self.width(), self.height())
+        ox = (self.width() - side) / 2.0
+        oy = (self.height() - side) / 2.0
+
+        # Soft white ambient glow behind QR tile
+        center = QPointF(self.width() / 2.0, self.height() / 2.0)
+        glow = QtGui.QRadialGradient(center, side * 0.56)
+        glow.setColorAt(0.0, QtGui.QColor(255, 255, 255, 72))
+        glow.setColorAt(0.65, QtGui.QColor(255, 255, 255, 28))
+        glow.setColorAt(1.0, QtGui.QColor(255, 255, 255, 0))
+        p.setPen(Qt.NoPen)
+        p.setBrush(glow)
+        p.drawEllipse(center, side * 0.56, side * 0.56)
+
+        # Corner brackets frame
+        margin = side * 0.045
+        b_rect = QRectF(ox + margin, oy + margin, side - 2 * margin, side - 2 * margin)
+        arm = side * 0.12
+        cr = 8.0
+        p.setPen(QtGui.QPen(QtGui.QColor(255, 255, 255, 195), 2.0, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.setBrush(Qt.NoBrush)
+        # Top-left, Top-right, Bottom-left, Bottom-right brackets
+        for sx, sy in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
+            cx = b_rect.left() if sx > 0 else b_rect.right()
+            cy = b_rect.top() if sy > 0 else b_rect.bottom()
+            path = QtGui.QPainterPath()
+            path.moveTo(cx + sx * arm, cy)
+            path.lineTo(cx + sx * cr, cy)
+            path.quadTo(cx, cy, cx, cy + sy * cr)
+            path.lineTo(cx, cy + sy * arm)
+            p.drawPath(path)
+
+        # White rounded QR tile
+        inset = side * 0.105
+        tile = QRectF(ox + inset, oy + inset, side - 2 * inset, side - 2 * inset)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QtGui.QColor("#f5f5f7"))
+        p.drawRoundedRect(tile, 16, 16)
+
+        if self.text:
+            m = [list(row) for row in segno.make(self.text, error="m", boost_error=False).matrix]
+            n = len(m)
+            pad = max(10.0, tile.width() * 0.068)
+            cell = (tile.width() - 2 * pad) / n
+            p.setBrush(QtGui.QColor("#09090d"))
+            for y, row in enumerate(m):
+                for x, v in enumerate(row):
+                    if v:
+                        p.drawRect(QRectF(tile.left() + pad + x * cell,
+                                          tile.top() + pad + y * cell,
+                                          cell + 0.55, cell + 0.55))
+
+        if self.dim_text:
+            p.setBrush(QtGui.QColor(10, 10, 14, 230))
+            p.drawRoundedRect(tile, 16, 16)
+            p.setPen(QtGui.QColor(TEXT))
+            p.setFont(_ui_font(12, QtGui.QFont.DemiBold))
+            p.drawText(tile.adjusted(14, 0, -14, 0), Qt.AlignCenter | Qt.TextWordWrap, self.dim_text)
+
+
+class KeyMapDialog(QtWidgets.QDialog):
+    LABELS = {"up": "Up", "down": "Down", "left": "Left", "right": "Right", "a": "A", "b": "B", "x": "X", "y": "Y",
+              "l": "L shoulder", "r": "R shoulder", "start": "Start", "select": "Select"}
+
+    def __init__(self, parent, slot, mapping, others):
+        super().__init__(parent)
+        self.setWindowTitle(f"Player {slot + 1} keys")
+        self.others = others
+        self.combos = {}
+        lay = QtWidgets.QVBoxLayout(self)
+        lay.setContentsMargins(18, 16, 18, 16)
+        lay.setSpacing(12)
+
+        card = GlassCard(radius=18)
+        cl = QtWidgets.QVBoxLayout(card)
+        cl.setContentsMargins(16, 14, 16, 14)
+        grid = QtWidgets.QGridLayout()
+        grid.setHorizontalSpacing(14)
+        grid.setVerticalSpacing(8)
+        for i, name in enumerate(BUTTONS):
+            cb = GlassComboBox()
+            cb.addItems(KEY_NAMES)
+            cb.setCurrentText(mapping.get(name, KEY_NAMES[0]))
+            cb.currentTextChanged.connect(self._check)
+            lbl = QtWidgets.QLabel(self.LABELS[name])
+            lbl.setObjectName("muted")
+            grid.addWidget(lbl, i % 6, (i // 6) * 2)
+            grid.addWidget(cb, i % 6, (i // 6) * 2 + 1)
+            self.combos[name] = cb
+        cl.addLayout(grid)
+        lay.addWidget(card)
+
+        self.warn = QtWidgets.QLabel("")
+        self.warn.setStyleSheet(f"color: {ACCENT}; font-size: 12px;")
+        self.warn.setWordWrap(True)
+        lay.addWidget(self.warn)
+        row = QtWidgets.QHBoxLayout()
+        row.addStretch()
+        cancel = QtWidgets.QPushButton("Cancel")
+        save = QtWidgets.QPushButton("Save keys")
+        save.setObjectName("primary")
+        cancel.clicked.connect(self.reject)
+        save.clicked.connect(self.accept)
+        row.addWidget(cancel)
+        row.addWidget(save)
+        lay.addLayout(row)
+        self._check()
+
+    def mapping(self):
+        return {n: c.currentText() for n, c in self.combos.items()}
+
+    def _check(self):
+        m = self.mapping()
+        vals = list(m.values())
+        dup = sorted({v for v in vals if vals.count(v) > 1})
+        clash = sorted(set(vals) & self.others)
+        msg = []
+        if dup:
+            msg.append("Used twice on this pad: " + ", ".join(dup))
+        if clash:
+            msg.append("Also used by another player: " + ", ".join(clash))
+        self.warn.setText("\n".join(msg))
+
+
+class PlayerCard(GlassCard):
+    preset_changed = pyqtSignal(int, str)
+    edit_keys = pyqtSignal(int)
+    buzz = pyqtSignal(int)
+    kick = pyqtSignal(int)
+
+    def __init__(self, slot, preset):
+        super().__init__(radius=RADIUS_CARD)
+        self.slot = slot
+        color = SLOT_COLORS[slot % len(SLOT_COLORS)]
+        lay = QtWidgets.QVBoxLayout(self)
+        lay.setContentsMargins(18, 13, 18, 13)
+        lay.setSpacing(6)
+
+        head = QtWidgets.QHBoxLayout()
+        head.setSpacing(8)
+        self.dot = QtWidgets.QLabel()
+        self.dot.setFixedSize(10, 10)
+        title = QtWidgets.QLabel(f"Player {slot + 1}")
+        title.setObjectName("h1")
+        self.dev_name = QtWidgets.QLabel("")
+        self.dev_name.setObjectName("muted")
+        self.status_ico = QtWidgets.QLabel()
+        self.status_ico.setFixedSize(16, 16)
+        self.status = QtWidgets.QLabel("Waiting for a phone...")
+        self.status.setObjectName("muted")
+        self.bars_ico = QtWidgets.QLabel()
+        self.bars_ico.setFixedSize(14, 14)
+
+        head.addWidget(self.dot)
+        head.addWidget(title)
+        head.addWidget(self.dev_name)
+        head.addStretch()
+        head.addWidget(self.status_ico)
+        head.addWidget(self.status)
+        head.addWidget(self.bars_ico)
+        lay.addLayout(head)
+
+        self.view = ControllerView(color)
+        lay.addWidget(self.view, 1)
+
+        row = QtWidgets.QHBoxLayout()
+        row.setSpacing(6)
+        self.btn_edit = QtWidgets.QPushButton("Edit keys")
+        self.btn_edit.setObjectName("footerBtn")
+        self.btn_edit.setIcon(_qicon(_ico_keyboard, 13, MUTED))
+        self.btn_edit.setCursor(Qt.PointingHandCursor)
+        self.btn_edit.clicked.connect(lambda: self.edit_keys.emit(self.slot))
+
+        self.combo = GlassComboBox(left_icon=_ico_keyboard)
+        self.combo.addItems(list(PRESETS) + ["Custom"])
+        self.combo.setCurrentText(preset)
+        self.combo.activated[str].connect(lambda n: self.preset_changed.emit(self.slot, n))
+        self.combo.setToolTip("Which keyboard keys this player's buttons press")
+        self.combo.setMinimumWidth(90)
+
+        self.btn_buzz = QtWidgets.QPushButton("Buzz phone")
+        self.btn_buzz.setObjectName("footerBtn")
+        self.btn_buzz.setCursor(Qt.PointingHandCursor)
+        self.btn_kick = QtWidgets.QPushButton("Disconnect")
+        self.btn_kick.setObjectName("footerBtn")
+        self.btn_kick.setCursor(Qt.PointingHandCursor)
+        self.btn_buzz.clicked.connect(lambda: self.buzz.emit(self.slot))
+        self.btn_kick.clicked.connect(lambda: self.kick.emit(self.slot))
+
+        row.addWidget(self.btn_edit)
+        row.addWidget(self.combo)
+        row.addStretch()
+        row.addWidget(self.btn_buzz)
+        row.addWidget(self.btn_kick)
+        lay.addLayout(row)
+        self.set_info(None)
+
+    def set_info(self, info):
+        on = bool(info and info["connected"])
+        self.btn_buzz.setEnabled(on)
+        self.btn_kick.setEnabled(on)
+        self.btn_buzz.setIcon(_qicon(_ico_buzz, 14, TEXT if on else DIM))
+        self.btn_kick.setIcon(_qicon(_ico_unlink, 14, TEXT if on else DIM))
+
+        if on:
+            self.dot.setStyleSheet(
+                f"background: {ACCENT}; border-radius: 5px; border: 1px solid rgba(255, 160, 170, 140);"
+            )
+            name = (info.get("name") or "").strip()
+            self.dev_name.setText(f"Â· {name}" if name and name != "Phone" else "")
+            self.status_ico.setPixmap(_pixmap_icon(_ico_wifi, 15, GREEN))
+            rtt = info.get("rtt")
+            self.status.setObjectName("ping")
+            self.status.setText(f"{rtt} ms" if rtt is not None else "Connected")
+            self.bars_ico.setPixmap(_pixmap_icon(_ico_bars, 13, GREEN))
+            self.bars_ico.setVisible(True)
+        else:
+            self.dot.setStyleSheet(f"background: {DIM}; border-radius: 5px;")
+            self.dev_name.setText("")
+            self.status_ico.setPixmap(_pixmap_icon(_ico_clock, 14, MUTED))
+            self.status.setObjectName("muted")
+            self.status.setText("Reconnecting..." if (info and info.get("reserved")) else "Waiting for a phone...")
+            self.bars_ico.setVisible(False)
+        self.status.style().unpolish(self.status)
+        self.status.style().polish(self.status)
+        self.view.set_connected(on, info["cfg"] if info else {})
+
 
 class Bridge(QtCore.QObject):
     """Thread-safe hop from the server thread / worker threads into Qt."""
