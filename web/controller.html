@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0716">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>Pulsar</title>
+<style>
+:root {
+    --bg-top:#2b2160; --bg-bot:#0a0716;
+    --well-in:#07050f; --well-out:#150f2e;
+    --dpad-hi:#403690; --dpad-lo:#21194a;
+    --text:#f3efff; --muted:#9a90c9;
+    --accent:#ff4fa3; --accent-glow:rgba(255,79,163,.55); --on-accent:#1a0612;
+    --btn-y-hi:#ffe27a; --btn-y-lo:#e0a800; --btn-y-sh:#6b4f00;
+    --btn-x-hi:#7df0ff; --btn-x-lo:#12a5c4; --btn-x-sh:#07475a;
+    --btn-b-hi:#ff7fbd; --btn-b-lo:#d1257a; --btn-b-sh:#5e0e38;
+    --btn-a-hi:#b4ff8f; --btn-a-lo:#3fb52a; --btn-a-sh:#1b5210;
+    --pill-hi:#40358a; --pill-lo:#241c52;
+}
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+html, body {
+    margin:0; padding:0; width:100%; height:100%; overflow:hidden;
+    background:radial-gradient(circle at 50% 0%, var(--bg-top) 0%, var(--bg-bot) 80%) var(--bg-bot);
+    color:var(--text);
+    font-family: ui-rounded, "SF Pro Rounded", "Avenir Next Rounded", "Segoe UI Variable", "Segoe UI", Roboto, system-ui, sans-serif;
+    touch-action:none; overscroll-behavior:none;
+}
+button { font:inherit; color:inherit; }
+
+.console {
+    width:100%; height:100dvh; max-width:1000px; margin:0 auto;
+    padding:max(8px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+    display:flex; flex-direction:column;
+}
+
+.hud { height:32px; flex-shrink:0; display:flex; align-items:center; justify-content:space-between; z-index:20; }
+.status-badge {
+    display:flex; align-items:center; gap:8px; background:rgba(0,0,0,.28);
+    border:1px solid rgba(128,128,128,.22); padding:4px 11px 4px 9px; border-radius:999px;
+    font-size:11px; font-weight:700; color:var(--muted);
+}
+.led { width:9px; height:9px; border-radius:50%; background:#ef4444; box-shadow:0 0 8px #ef4444; }
+.led.online { background:#22c55e; box-shadow:0 0 8px #22c55e; animation:beat 1.6s ease-in-out infinite; }
+.led.wait { background:#f59e0b; box-shadow:0 0 8px #f59e0b; animation:beat .8s ease-in-out infinite; }
+@keyframes beat { 0%,100% { transform:scale(1); opacity:1; } 50% { transform:scale(1.35); opacity:.7; } }
+.slot-tag { color:var(--slot, var(--accent)); font-weight:900; letter-spacing:.3px; display:none; }
+.slot-tag.show { display:inline; }
+.hud-controls { display:flex; gap:6px; }
+.chip {
+    background:rgba(128,128,128,.16); border:1px solid rgba(128,128,128,.28); color:var(--text);
+    padding:5px 11px; border-radius:999px; font-size:11px; font-weight:700; cursor:pointer;
+}
+.chip.primary { background:var(--accent); color:var(--on-accent); border-color:transparent; }
+
+.deck { flex:1; min-height:0; display:flex; align-items:center; justify-content:space-between; position:relative; }
+.pad-well, .action-well {
+    --size:clamp(150px, 66dvh, 248px);
+    width:var(--size); height:var(--size); border-radius:50%; flex-shrink:0; position:relative;
+    background:radial-gradient(circle, var(--well-in) 55%, var(--well-out) 100%);
+    box-shadow:inset 0 6px 16px rgba(0,0,0,.65), 0 1px 0 rgba(255,255,255,.1);
+}
+.pad-well { display:flex; align-items:center; justify-content:center; }
+
+.dpad-cross { width:82%; height:82%; position:relative; pointer-events:none; }
+.dpad-arm {
+    position:absolute; background:linear-gradient(145deg, var(--dpad-hi), var(--dpad-lo));
+    border:1px solid rgba(255,255,255,.08); box-shadow:0 6px 0 rgba(0,0,0,.65), 0 10px 18px rgba(0,0,0,.35);
+    display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,.35);
+    font-size:clamp(14px, 4dvh, 20px); transition:transform .04s, background .04s;
+}
+.arm-up    { top:0; left:32%; width:36%; height:38%; border-radius:12px 12px 2px 2px; }
+.arm-down  { bottom:0; left:32%; width:36%; height:38%; border-radius:2px 2px 12px 12px; }
+.arm-left  { left:0; top:32%; width:38%; height:36%; border-radius:12px 2px 2px 12px; }
+.arm-right { right:0; top:32%; width:38%; height:36%; border-radius:2px 12px 12px 2px; }
+.dpad-pivot { position:absolute; top:32%; left:32%; width:36%; height:36%; background:var(--dpad-lo); display:flex; align-items:center; justify-content:center; z-index:2; pointer-events:none; }
+.dpad-pivot::after { content:""; width:52%; height:52%; border-radius:50%; background:radial-gradient(circle at 60% 60%, var(--dpad-hi), #0d0f14); box-shadow:inset 0 2px 6px rgba(0,0,0,.75); }
+.dpad-arm.active { background:var(--accent); color:var(--on-accent); transform:scale(.95); box-shadow:0 2px 0 rgba(0,0,0,.6), 0 0 18px var(--accent-glow); z-index:3; }
+
+.center-hub { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; align-self:flex-end; padding-bottom:10px; gap:10px; }
+.pill-row { display:flex; gap:18px; }
+.pill-wrap { display:flex; flex-direction:column; align-items:center; gap:7px; }
+.btn-pill {
+    width:clamp(50px, 10vw, 68px); height:24px; border-radius:999px; padding:0;
+    background:linear-gradient(180deg, var(--pill-hi), var(--pill-lo)); border:1px solid rgba(255,255,255,.14);
+    box-shadow:0 4px 0 rgba(0,0,0,.65); transform:rotate(-22deg); transition:transform .05s;
+}
+.btn-pill.pressed { transform:rotate(-22deg) translateY(3px); background:var(--accent); box-shadow:0 1px 0 rgba(0,0,0,.65), 0 0 12px var(--accent-glow); }
+.pill-label { font-size:10px; font-weight:800; letter-spacing:.8px; color:var(--muted); }
+
+.action-btn {
+    position:absolute; width:35%; height:35%; border-radius:50%; padding:0; border:1px solid rgba(255,255,255,.12);
+    font-size:clamp(18px, 5.5dvh, 26px); font-weight:900; color:rgba(255,255,255,.95); text-shadow:0 1px 2px rgba(0,0,0,.5);
+    display:flex; align-items:center; justify-content:center; pointer-events:none;
+    transition:transform .04s, box-shadow .04s, filter .04s;
+}
+.slot-top    { top:4%; left:50%; transform:translateX(-50%); }
+.slot-left   { top:50%; left:4%; transform:translateY(-50%); }
+.slot-right  { top:50%; right:4%; transform:translateY(-50%); }
+.slot-bottom { bottom:4%; left:50%; transform:translateX(-50%); }
+.style-y { background:radial-gradient(circle at 35% 30%, var(--btn-y-hi), var(--btn-y-lo) 75%); box-shadow:0 6px 0 var(--btn-y-sh), 0 10px 18px rgba(0,0,0,.45); }
+.style-x { background:radial-gradient(circle at 35% 30%, var(--btn-x-hi), var(--btn-x-lo) 75%); box-shadow:0 6px 0 var(--btn-x-sh), 0 10px 18px rgba(0,0,0,.45); }
+.style-b { background:radial-gradient(circle at 35% 30%, var(--btn-b-hi), var(--btn-b-lo) 75%); box-shadow:0 6px 0 var(--btn-b-sh), 0 10px 18px rgba(0,0,0,.45); }
+.style-a { background:radial-gradient(circle at 35% 30%, var(--btn-a-hi), var(--btn-a-lo) 75%); box-shadow:0 6px 0 var(--btn-a-sh), 0 10px 18px rgba(0,0,0,.45); }
+.action-btn.pressed { filter:brightness(1.18); box-shadow:0 2px 0 rgba(0,0,0,.6), 0 0 22px var(--accent-glow); }
+.slot-top.pressed, .slot-bottom.pressed { transform:translate(-50%, 4px) scale(.94); }
+.slot-left.pressed, .slot-right.pressed { transform:translate(0, calc(-50% + 4px)) scale(.94); }
+
+.gate, .rotate-overlay {
+    position:fixed; inset:0; z-index:90; display:none; flex-direction:column; align-items:center; justify-content:center;
+    gap:12px; text-align:center; padding:24px; background:rgba(8,6,18,.94); color:#f3efff;
+}
+.gate.show { display:flex; }
+.gate h2, .rotate-overlay h2 { margin:0; font-size:20px; }
+.gate p, .rotate-overlay p { margin:0; font-size:14px; color:#a79ed6; max-width:34ch; line-height:1.45; }
+.spinner { width:34px; height:34px; border-radius:50%; border:3px solid rgba(255,255,255,.15); border-top-color:var(--accent); animation:spin .9s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+.rotate-overlay { z-index:100; background:#0a0716; }
+@media (orientation:portrait) { .rotate-overlay { display:flex; } }
+</style>
+</head>
+<body>
+
+<div class="rotate-overlay">
+    <div style="font-size:44px">📱↻</div>
+    <h2>Turn your phone sideways</h2>
+    <p>Pulsar plays in landscape.</p>
+</div>
+
+<div class="gate" id="gate">
+    <div class="spinner" id="gateSpin"></div>
+    <h2 id="gateTitle">Finding your PC</h2>
+    <p id="gateBody">Keep Pulsar open on your computer and stay on the same Wi-Fi.</p>
+    <button class="chip primary" id="gateBtn" style="display:none; padding:9px 18px; font-size:13px">Try again</button>
+</div>
+
+<div class="console">
+    <div class="hud">
+        <div class="status-badge">
+            <span class="led wait" id="led"></span>
+            <span class="slot-tag" id="slotTag">P1</span>
+            <span id="statusText">Connecting</span>
+            <span id="pingText" style="opacity:.7">-- ms</span>
+        </div>
+        <div class="hud-controls">
+            <button class="chip" id="fsBtn">Full screen</button>
+        </div>
+    </div>
+
+    <div class="deck">
+        <div class="pad-well" id="leftPad">
+            <div class="dpad-cross">
+                <div class="dpad-arm arm-up" id="armUp">▲</div>
+                <div class="dpad-arm arm-left" id="armLeft">◀</div>
+                <div class="dpad-pivot"></div>
+                <div class="dpad-arm arm-right" id="armRight">▶</div>
+                <div class="dpad-arm arm-down" id="armDown">▼</div>
+            </div>
+        </div>
+
+        <div class="center-hub">
+            <div class="pill-row">
+                <div class="pill-wrap"><button class="btn-pill" data-btn="select" aria-label="Select"></button><span class="pill-label">Select</span></div>
+                <div class="pill-wrap"><button class="btn-pill" data-btn="start" aria-label="Start"></button><span class="pill-label">Start</span></div>
+            </div>
+        </div>
+
+        <div class="action-well" id="rightPad">
+            <div class="action-btn slot-top style-y" data-action="y">Y</div>
+            <div class="action-btn slot-left style-x" data-action="x">X</div>
+            <div class="action-btn slot-right style-b" data-action="b">B</div>
+            <div class="action-btn slot-bottom style-a" data-action="a">A</div>
+        </div>
+    </div>
+</div>
+
+<script>
+"use strict";
+const BTN = { up:1, down:2, left:4, right:8, a:16, b:32, x:64, y:128, l:256, r:512, start:1024, select:2048 };
+const $ = id => document.getElementById(id);
+function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+
+let held = 0, lx = 0, ly = 0;
+const counts = {};
+let lastSent = -1, lastLx = 0, lastLy = 0, dirty = false;
+
+function commit() { if (!dirty) { dirty = true; queueMicrotask(flush); } }
+function flush() {
+    dirty = false;
+    if (held === lastSent && lx === lastLx && ly === lastLy) return;
+    sendState();
+}
+function sendState() {
+    lastSent = held; lastLx = lx; lastLy = ly;
+    if (!ws || ws.readyState !== 1 || !welcomed) return;
+    const b = new ArrayBuffer(5), dv = new DataView(b);
+    dv.setUint8(0, 1); dv.setUint16(1, lastSent, true); dv.setInt8(3, lx); dv.setInt8(4, ly);
+    ws.send(b);
+}
+function setBit(name, on) { const bit = BTN[name]; const was = (held & bit) !== 0; if (on === was) return; held = on ? held | bit : held & ~bit; commit(); }
+function hold(name) { counts[name] = (counts[name] || 0) + 1; if (counts[name] === 1) setBit(name, true); }
+function drop(name) { if (!counts[name]) return; if (--counts[name] === 0) setBit(name, false); }
+function setAxis(x, y) { x = Math.max(-127, Math.min(127, Math.round(x))); y = Math.max(-127, Math.min(127, Math.round(y))); if (x !== lx || y !== ly) { lx = x; ly = y; commit(); } }
+
+function releaseAll() {
+    held = 0; lx = ly = 0;
+    for (const k in counts) delete counts[k];
+    actionPtrs.clear();
+    document.querySelectorAll(".pressed, .dpad-arm.active").forEach(el => el.classList.remove("pressed", "active"));
+    leftPointerId = null;
+    commit();
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) releaseAll(); else { connect(); keepAwake(); } });
+window.addEventListener("blur", releaseAll);
+window.addEventListener("pagehide", releaseAll);
+window.addEventListener("contextmenu", e => e.preventDefault());
+document.addEventListener("gesturestart", e => e.preventDefault());
+
+const params = new URLSearchParams(location.search);
+const token = params.get("k") || store("pulsar.k") || "";
+if (params.get("k")) store("pulsar.k", token);
+const cid = store("pulsar.id") || (() => { const v = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); store("pulsar.id", v); return v; })();
+let ws = null, welcomed = false, kicked = false, failures = 0, retryTimer = null, hbTimer = null, pingTimer = null, lastRtt = null;
+
+const led = $("led"), statusText = $("statusText"), pingText = $("pingText"), slotTag = $("slotTag"), gate = $("gate");
+function showGate(title, body, { spin = false, btn = null } = {}) {
+    $("gateTitle").textContent = title; $("gateBody").textContent = body;
+    $("gateSpin").style.display = spin ? "block" : "none";
+    const b = $("gateBtn"); b.style.display = btn ? "inline-block" : "none"; if (btn) b.textContent = btn;
+    gate.classList.add("show");
+}
+const hideGate = () => gate.classList.remove("show");
+function setStatus(kind, text) { led.className = "led " + kind; statusText.textContent = text; if (kind !== "online") pingText.textContent = "-- ms"; }
+function deviceName() {
+    const ua = navigator.userAgent, m = ua.match(/Android[^;]*;\s*([^;)]+?)(?:\s+Build|\))/);
+    if (m) return m[1].trim();
+    if (/iPhone/.test(ua)) return "iPhone"; if (/iPad/.test(ua)) return "iPad";
+    return "Phone";
+}
+function sendJSON(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+
+function connect() {
+    if (kicked) return;
+    if (!token) { showGate("Scan the code on your PC", "Open Pulsar on your computer and scan its QR code with your phone camera."); return; }
+    if (ws && ws.readyState <= 1) return;
+    clearTimeout(retryTimer);
+    setStatus("wait", failures ? "Reconnecting" : "Connecting");
+    if (!welcomed) showGate("Finding your PC", "Keep Pulsar open on your computer and stay on the same Wi-Fi.", { spin:true });
+    let sock;
+    try { sock = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws?k=${encodeURIComponent(token)}`); }
+    catch (e) { scheduleRetry(); return; }
+    ws = sock; sock.binaryType = "arraybuffer";
+    sock.onopen = () => sendJSON({ t:"hello", id:cid, name:deviceName(), v:1 });
+    sock.onmessage = ev => { if (typeof ev.data === "string") onMessage(JSON.parse(ev.data)); };
+    sock.onerror = () => { try { sock.close(); } catch (e) {} };
+    sock.onclose = () => {
+        if (ws !== sock) return;
+        clearInterval(hbTimer); clearInterval(pingTimer);
+        const was = welcomed; welcomed = false; failures++;
+        setStatus(kicked ? "" : "wait", kicked ? "Removed" : "Reconnecting");
+        if (was) releaseAll();
+        scheduleRetry();
+    };
+}
+function scheduleRetry() {
+    if (kicked) return;
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(connect, Math.min(1200, 150 + failures * 200) + Math.random() * 120);
+}
+function onMessage(m) {
+    switch (m.t) {
+        case "welcome":
+            welcomed = true; failures = 0; hideGate();
+            document.documentElement.style.setProperty("--slot", m.color);
+            slotTag.textContent = "P" + (m.slot + 1); slotTag.classList.add("show");
+            setStatus("online", "Live");
+            sendState();
+            hbTimer = setInterval(sendState, 400);
+            pingTimer = setInterval(() => sendJSON({ t:"ping", n:performance.now(), rtt:lastRtt }), 1000);
+            break;
+        case "pong": lastRtt = Math.round(performance.now() - m.n); pingText.textContent = lastRtt + " ms"; break;
+        case "full": kicked = false; welcomed = false; showGate("Both player slots are taken", "Free a slot in Pulsar on your PC, then try again.", { btn:"Try again" }); setStatus("", "Full"); break;
+        case "kick": kicked = true; showGate("Removed from the game", "The PC disconnected this phone.", { btn:"Rejoin" }); break;
+    }
+}
+$("gateBtn").addEventListener("click", () => { kicked = false; failures = 0; connect(); });
+window.addEventListener("online", () => { failures = 0; connect(); });
+
+let wakeLock = null, nosleepVideo = null;
+async function keepAwake() {
+    try { if ("wakeLock" in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => wakeLock = null); return; } } catch (e) {}
+    if (wakeLock || nosleepVideo || !HTMLCanvasElement.prototype.captureStream) return;
+    try {
+        const c = document.createElement("canvas"); c.width = c.height = 2;
+        const g = c.getContext("2d"); let t = 0; setInterval(() => { g.fillStyle = (t++ & 1) ? "#000" : "#010101"; g.fillRect(0, 0, 2, 2); }, 1000);
+        const v = document.createElement("video"); v.muted = true; v.loop = true; v.setAttribute("playsinline", ""); v.style.cssText = "position:fixed;width:1px;height:1px;opacity:.01;pointer-events:none";
+        v.srcObject = c.captureStream(1); document.body.appendChild(v); await v.play(); nosleepVideo = v;
+    } catch (e) {}
+}
+window.addEventListener("pointerdown", keepAwake, { once:true });
+
+const leftPad = $("leftPad");
+const arms = { up:$("armUp"), down:$("armDown"), left:$("armLeft"), right:$("armRight") };
+let leftPointerId = null;
+
+function updateLeftPad(cx0, cy0) {
+    const rect = leftPad.getBoundingClientRect();
+    const dx = cx0 - (rect.left + rect.width / 2), dy = cy0 - (rect.top + rect.height / 2);
+    const desired = { up:false, down:false, left:false, right:false };
+    if (Math.hypot(dx, dy) > rect.width * 0.11) {
+        const a = Math.atan2(dy, dx) * 180 / Math.PI;
+        desired.up = a >= -157.5 && a <= -22.5; desired.down = a >= 22.5 && a <= 157.5;
+        desired.right = a >= -67.5 && a <= 67.5; desired.left = a >= 112.5 || a <= -112.5;
+    }
+    setAxis((desired.right ? 127 : 0) - (desired.left ? 127 : 0), (desired.down ? 127 : 0) - (desired.up ? 127 : 0));
+    for (const dir in desired) { arms[dir].classList.toggle("active", desired[dir]); setBit(dir, desired[dir]); }
+}
+function resetLeftPad() {
+    leftPointerId = null;
+    for (const dir in arms) { arms[dir].classList.remove("active"); setBit(dir, false); }
+    setAxis(0, 0);
+}
+leftPad.addEventListener("pointerdown", e => { if (leftPointerId !== null) return; e.preventDefault(); leftPointerId = e.pointerId; leftPad.setPointerCapture(e.pointerId); updateLeftPad(e.clientX, e.clientY); });
+leftPad.addEventListener("pointermove", e => { if (e.pointerId === leftPointerId) updateLeftPad(e.clientX, e.clientY); });
+["pointerup", "pointercancel", "lostpointercapture"].forEach(t => leftPad.addEventListener(t, e => { if (e.pointerId === leftPointerId) resetLeftPad(); }));
+
+const rightPad = $("rightPad"), actionBtns = [...document.querySelectorAll(".action-btn")], actionPtrs = new Map();
+function hitAction(x, y) {
+    let best = null, bd = Infinity;
+    for (const b of actionBtns) {
+        const r = b.getBoundingClientRect(), d = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2));
+        if (d < r.width / 2 * 1.22 && d < bd) { best = b; bd = d; }
+    }
+    return best;
+}
+function moveFinger(id, b) {
+    const prev = actionPtrs.get(id) || null;
+    if (prev === b) return;
+    if (prev) { drop(prev.dataset.action); if (!counts[prev.dataset.action]) prev.classList.remove("pressed"); }
+    if (b) { hold(b.dataset.action); b.classList.add("pressed"); }
+    actionPtrs.set(id, b);
+}
+rightPad.addEventListener("pointerdown", e => { e.preventDefault(); rightPad.setPointerCapture(e.pointerId); actionPtrs.set(e.pointerId, null); moveFinger(e.pointerId, hitAction(e.clientX, e.clientY)); });
+rightPad.addEventListener("pointermove", e => { if (actionPtrs.has(e.pointerId)) moveFinger(e.pointerId, hitAction(e.clientX, e.clientY)); });
+["pointerup", "pointercancel", "lostpointercapture"].forEach(t => rightPad.addEventListener(t, e => { if (actionPtrs.has(e.pointerId)) { moveFinger(e.pointerId, null); actionPtrs.delete(e.pointerId); } }));
+
+document.querySelectorAll("[data-btn]").forEach(el => {
+    const name = el.dataset.btn, ids = new Set();
+    el.addEventListener("pointerdown", e => { e.preventDefault(); el.setPointerCapture(e.pointerId); ids.add(e.pointerId); el.classList.add("pressed"); hold(name); });
+    const up = e => { if (!ids.delete(e.pointerId)) return; drop(name); if (!ids.size) el.classList.remove("pressed"); };
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(t => el.addEventListener(t, up));
+});
+
+$("fsBtn").addEventListener("click", async () => {
+    const d = document.documentElement;
+    if (!document.fullscreenElement && d.requestFullscreen) {
+        await d.requestFullscreen({ navigationUI:"hide" }).catch(() => {});
+        try { await screen.orientation.lock("landscape"); } catch (e) {}
+    } else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+});
+if (!document.documentElement.requestFullscreen) $("fsBtn").style.display = "none";
+
+connect();
+</script>
+</body>
+</html>
