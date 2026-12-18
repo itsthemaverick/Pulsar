@@ -2,8 +2,8 @@
 
 Wire protocol (phone -> PC)
   binary, 5 bytes : <u8 0x01><u16 buttons LE><i8 lx><i8 ly>   full state, idempotent
-  text JSON       : hello
-Wire protocol (PC -> phone), text JSON: welcome / full
+  text JSON       : hello / cfg / ping / bye
+Wire protocol (PC -> phone), text JSON: welcome / full / pong / hap / kick
 Because every frame is the complete state, a late or repeated frame can never
 leave a key stuck, and the server may drop frames under load.
 """
@@ -52,7 +52,8 @@ def local_ips():
 
 
 class Player:
-    __slots__ = ("slot", "cid", "name", "ws", "buttons", "lx", "ly", "last_seen", "connected")
+    __slots__ = ("slot", "cid", "name", "ws", "buttons", "lx", "ly", "last_seen",
+                 "rtt", "cfg", "reserved_until", "connected")
 
     def __init__(self, slot):
         self.slot = slot
@@ -62,14 +63,20 @@ class Player:
         self.buttons = 0
         self.lx = self.ly = 0
         self.last_seen = 0.0
+        self.rtt = None
+        self.cfg = {}
+        self.reserved_until = 0.0
         self.connected = False
 
     def snapshot(self):
-        return {"slot": self.slot, "connected": self.connected, "name": self.name}
+        return {"slot": self.slot, "connected": self.connected, "name": self.name,
+                "rtt": self.rtt, "cfg": self.cfg,
+                "reserved": (not self.connected) and self.cid is not None
+                            and time.monotonic() < self.reserved_until}
 
 
 class PulsarServer:
-    """on_players(list[dict]) fires on join/leave; on_state(slot, buttons, lx, ly)
+    """on_players(list[dict]) fires on join/leave/latency; on_state(slot, buttons, lx, ly)
     fires per input frame. Both may be called from the server thread (Qt signals are fine)."""
 
     def __init__(self, config, injector, on_players=None, on_state=None):
@@ -148,11 +155,12 @@ class PulsarServer:
 
     # ---------- slots ----------
     def _assign(self, cid):
-        for p in self.players:
+        now = time.monotonic()
+        for p in self.players:                      # same phone coming back keeps its slot
             if p.cid == cid:
                 return p
-        for p in self.players:
-            if not p.connected:
+        for p in self.players:                      # free, or reservation expired
+            if not p.connected and now >= p.reserved_until:
                 return p
         return None
 
@@ -174,6 +182,26 @@ class PulsarServer:
 
     def _emit_players(self):
         self.on_players([p.snapshot() for p in self.players])
+
+    def kick(self, slot):
+        p = self.players[slot]
+        if p.ws is not None and self._loop:
+            p.cid = None
+            asyncio.run_coroutine_threadsafe(self._send(p, {"t": "kick"}), self._loop)
+            asyncio.run_coroutine_threadsafe(p.ws.close(), self._loop)
+
+    def buzz(self, slot, pattern=(30, 40, 30)):
+        p = self.players[slot]
+        if p.connected and self._loop:
+            asyncio.run_coroutine_threadsafe(self._send(p, {"t": "hap", "p": list(pattern)}), self._loop)
+
+    @staticmethod
+    async def _send(p, obj):
+        try:
+            if p.ws is not None and not p.ws.closed:
+                await p.ws.send_str(json.dumps(obj, separators=(",", ":")))
+        except ConnectionError:
+            pass
 
     # ---------- WebSocket ----------
     async def _ws(self, request):
@@ -203,6 +231,21 @@ class PulsarServer:
                         player = await self._on_hello(ws, data)
                         if player is None:
                             break
+                    elif player is None:
+                        continue
+                    elif t == "ping":
+                        player.last_seen = time.monotonic()
+                        if isinstance(data.get("rtt"), (int, float)):
+                            player.rtt = int(data["rtt"])
+                            self._emit_players()
+                        await ws.send_str(json.dumps({"t": "pong", "n": data.get("n")}))
+                    elif t == "cfg" and isinstance(data.get("cfg"), dict):
+                        player.cfg = {k: data["cfg"][k] for k in ("stick", "lefty", "shoulders")
+                                      if k in data["cfg"]}
+                        self._emit_players()
+                    elif t == "bye":
+                        player.reserved_until = 0.0
+                        player.cid = None
                 elif msg.type == WSMsgType.ERROR:
                     break
         finally:
@@ -210,6 +253,9 @@ class PulsarServer:
                 player.connected = False
                 player.ws = None
                 player.buttons = 0
+                player.rtt = None
+                if player.cid:
+                    player.reserved_until = time.monotonic() + float(self.cfg["reserve_seconds"])
                 self._apply()
                 self.on_state(player.slot, 0, 0, 0)
                 self._emit_players()
@@ -228,6 +274,7 @@ class PulsarServer:
             await old.close()
         p.cid, p.ws, p.connected = cid, ws, True
         p.name = str(data.get("name", "Phone"))[:32]
+        p.cfg = {}
         p.buttons = p.lx = p.ly = 0
         p.last_seen = time.monotonic()
         await ws.send_str(json.dumps({
