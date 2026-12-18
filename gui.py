@@ -1,4 +1,4 @@
-﻿"""Pulsar desktop window: pairing QR, hotspot switch, live controller replica per player."""
+"""Pulsar desktop window: pairing QR, hotspot switch, live controller replica per player."""
 import ctypes
 import sys
 import threading
@@ -1229,7 +1229,7 @@ class PlayerCard(GlassCard):
                 f"background: {ACCENT}; border-radius: 5px; border: 1px solid rgba(255, 160, 170, 140);"
             )
             name = (info.get("name") or "").strip()
-            self.dev_name.setText(f"Â· {name}" if name and name != "Phone" else "")
+            self.dev_name.setText(f"· {name}" if name and name != "Phone" else "")
             self.status_ico.setPixmap(_pixmap_icon(_ico_wifi, 15, GREEN))
             rtt = info.get("rtt")
             self.status.setObjectName("ping")
@@ -1409,6 +1409,10 @@ class PulsarWindow(QtWidgets.QMainWindow):
         content_col.addWidget(self.stack, 1)
 
         self.stack.addWidget(self._build_home_page())
+        self.stack.addWidget(self._build_settings_page())
+        self.stack.addWidget(self._build_about_page())
+        self.stack.addWidget(self._build_help_page())
+
         # Bottom info bar
         foot_row = QtWidgets.QHBoxLayout()
         foot_row.setContentsMargins(0, 0, 0, 6)
@@ -1432,6 +1436,8 @@ class PulsarWindow(QtWidgets.QMainWindow):
         self.refresh_networks()
         self.set_qr_mode("app")
         self.on_players([p.snapshot() for p in self.server.players])
+        threading.Thread(target=lambda: self.bridge.hotspot.emit("status", *hotspot.status()), daemon=True).start()
+
     # ---------- page builders ----------
     def _build_home_page(self):
         page = QtWidgets.QWidget()
@@ -1533,6 +1539,47 @@ class PulsarWindow(QtWidgets.QMainWindow):
         addr_lay.addWidget(copy)
         ll.addWidget(addr_pill)
 
+        # OR divider
+        or_row = QtWidgets.QHBoxLayout()
+        or_row.setSpacing(10)
+        l_line = QtWidgets.QFrame()
+        l_line.setFixedHeight(1)
+        l_line.setStyleSheet("background: rgba(255, 255, 255, 22);")
+        r_line = QtWidgets.QFrame()
+        r_line.setFixedHeight(1)
+        r_line.setStyleSheet("background: rgba(255, 255, 255, 22);")
+        or_lbl = QtWidgets.QLabel("OR")
+        or_lbl.setStyleSheet(f"color: {MUTED}; font-size: 10px; font-weight: 700; letter-spacing: 1px;")
+        or_row.addWidget(l_line, 1)
+        or_row.addWidget(or_lbl)
+        or_row.addWidget(r_line, 1)
+        ll.addLayout(or_row)
+
+        # Hotspot section
+        hs_hdr = QtWidgets.QHBoxLayout()
+        hs_hdr.setSpacing(10)
+        hs_ico = QtWidgets.QLabel()
+        hs_ico.setPixmap(_pixmap_icon(_ico_hotspot, 22, ACCENT))
+        hs_ico.setFixedSize(26, 26)
+        hs_txt = QtWidgets.QVBoxLayout()
+        hs_txt.setSpacing(1)
+        h = QtWidgets.QLabel("No router? Host a hotspot")
+        h.setObjectName("h2")
+        self.hs_info = QtWidgets.QLabel("Turn on mobile hotspot and connect your phone.")
+        self.hs_info.setObjectName("caption")
+        self.hs_info.setWordWrap(True)
+        hs_txt.addWidget(h)
+        hs_txt.addWidget(self.hs_info)
+        hs_hdr.addWidget(hs_ico, 0, Qt.AlignTop)
+        hs_hdr.addLayout(hs_txt, 1)
+        ll.addLayout(hs_hdr)
+
+        self.hs_btn = QtWidgets.QPushButton("Start hotspot")
+        self.hs_btn.setCursor(Qt.PointingHandCursor)
+        self.hs_btn.setMinimumHeight(36)
+        self.hs_btn.clicked.connect(self.toggle_hotspot)
+        ll.addWidget(self.hs_btn)
+
         reset = QtWidgets.QPushButton("Reset pairing")
         reset.setIcon(_qicon(_ico_refresh, 14, TEXT))
         reset.setCursor(Qt.PointingHandCursor)
@@ -1559,6 +1606,105 @@ class PulsarWindow(QtWidgets.QMainWindow):
             self.cards.append(c)
             right.addWidget(c, 1)
         outer.addLayout(right, 1)
+        return page
+
+    def _build_settings_page(self):
+        page = GlassCard(radius=RADIUS_CARD)
+        lay = QtWidgets.QVBoxLayout(page)
+        lay.setContentsMargins(28, 24, 28, 24)
+        lay.setSpacing(14)
+
+        title = QtWidgets.QLabel("Settings")
+        title.setObjectName("h1")
+        sub = QtWidgets.QLabel("Configure your mobile hotspot credentials and pairing security.")
+        sub.setObjectName("muted")
+        lay.addWidget(title)
+        lay.addWidget(sub)
+
+        form = QtWidgets.QFormLayout()
+        form.setSpacing(12)
+        hs = self.cfg["hotspot"]
+        self._set_ssid = QtWidgets.QLineEdit(hs.get("ssid", "Pulsar"))
+        self._set_ssid.setMaximumWidth(320)
+        self._set_pass = QtWidgets.QLineEdit(hs.get("password", ""))
+        self._set_pass.setMaximumWidth(320)
+        form.addRow(QtWidgets.QLabel("Hotspot name (SSID)"), self._set_ssid)
+        form.addRow(QtWidgets.QLabel("Hotspot password"), self._set_pass)
+        lay.addLayout(form)
+
+        btns = QtWidgets.QHBoxLayout()
+        btns.setSpacing(10)
+        save_btn = QtWidgets.QPushButton("Save hotspot settings")
+        save_btn.setObjectName("primary")
+        save_btn.setCursor(Qt.PointingHandCursor)
+        save_btn.clicked.connect(self._save_hotspot_settings)
+
+        reset_btn = QtWidgets.QPushButton("Reset pairing")
+        reset_btn.setIcon(_qicon(_ico_refresh, 14, TEXT))
+        reset_btn.setCursor(Qt.PointingHandCursor)
+        reset_btn.clicked.connect(self.reset_pairing)
+
+        self._set_saved_lbl = QtWidgets.QLabel("")
+        self._set_saved_lbl.setObjectName("muted")
+        btns.addWidget(save_btn)
+        btns.addWidget(reset_btn)
+        btns.addWidget(self._set_saved_lbl)
+        btns.addStretch()
+        lay.addLayout(btns)
+        lay.addStretch()
+        return page
+
+    def _save_hotspot_settings(self):
+        ssid = self._set_ssid.text().strip() or "Pulsar"
+        pw = self._set_pass.text().strip()
+        self.cfg["hotspot"]["ssid"] = ssid
+        if pw:
+            self.cfg["hotspot"]["password"] = pw
+        self.cfg.save()
+        self.refresh_qr()
+        self._set_saved_lbl.setText("Saved.")
+
+    def _build_about_page(self):
+        page = GlassCard(radius=RADIUS_CARD)
+        lay = QtWidgets.QVBoxLayout(page)
+        lay.setContentsMargins(28, 24, 28, 24)
+        lay.setSpacing(10)
+        title = QtWidgets.QLabel("About Pulsar")
+        title.setObjectName("h1")
+        body = QtWidgets.QLabel(
+            "Pulsar turns any phone on your Wi-Fi or Windows Mobile Hotspot into a zero-install, "
+            "low-latency game controller.\n\n"
+            "• Instant browser controller — no app store install required.\n"
+            "• Hardware scancode input for games, emulators, and browsers.\n"
+            "• Per-player key presets and custom key mapping.\n\n"
+            "Play. Connect. Control."
+        )
+        body.setObjectName("muted")
+        body.setWordWrap(True)
+        lay.addWidget(title)
+        lay.addWidget(body)
+        lay.addStretch()
+        return page
+
+    def _build_help_page(self):
+        page = GlassCard(radius=RADIUS_CARD)
+        lay = QtWidgets.QVBoxLayout(page)
+        lay.setContentsMargins(28, 24, 28, 24)
+        lay.setSpacing(10)
+        title = QtWidgets.QLabel("Help & Tips")
+        title.setObjectName("h1")
+        body = QtWidgets.QLabel(
+            "1. Scan the QR code on the Home tab with your phone camera.\n"
+            "2. Both devices must be on the same Wi-Fi network, or turn on Mobile Hotspot from the Home tab.\n"
+            "3. Pulsar types into whichever window is in front — click your game window, then play.\n"
+            "4. Use the dropdown on each player card to switch between Arrows, WASD, IJKL, or Custom keys.\n"
+            "5. Closing the window minimizes Pulsar to the system tray; right-click the tray icon to Quit."
+        )
+        body.setObjectName("muted")
+        body.setWordWrap(True)
+        lay.addWidget(title)
+        lay.addWidget(body)
+        lay.addStretch()
         return page
 
     def _select_page(self, index):
@@ -1689,7 +1835,7 @@ class PulsarWindow(QtWidgets.QMainWindow):
         hs = self.cfg["hotspot"]
         if self.qr_mode == "wifi":
             self.qr.set_text(hotspot.wifi_qr_payload(hs["ssid"], hs["password"]))
-            self.hint.setText(f"Point your camera here to join â€œ{hs['ssid']}â€, then switch to Open controller.")
+            self.hint.setText(f"Point your camera here to join “{hs['ssid']}”, then switch to Open controller.")
             self.url.setText(f"Password: {hs['password']}")
         else:
             self.qr.set_text(self.current_url())
@@ -1702,6 +1848,50 @@ class PulsarWindow(QtWidgets.QMainWindow):
     def reset_pairing(self):
         self.cfg.reset_token()
         self.refresh_qr()
+
+    # ---------- hotspot ----------
+    def toggle_hotspot(self):
+        self.hs_btn.setEnabled(False)
+        self.hs_btn.setIcon(QtGui.QIcon())
+        self.hs_btn.setText("Working…")
+        hs = self.cfg["hotspot"]
+        if self.hotspot_on:
+            fn, tag = hotspot.stop, "stop"
+        else:
+            fn, tag = (lambda: hotspot.start(hs["ssid"], hs["password"])), "start"
+        threading.Thread(target=lambda: self.bridge.hotspot.emit(tag, *fn()), daemon=True).start()
+
+    def _sync_hotspot_btn(self):
+        if self.hotspot_on:
+            self.hs_btn.setText("Stop hotspot")
+            self.hs_btn.setIcon(_qicon(_ico_stop_square, 14, ACCENT))
+        else:
+            self.hs_btn.setText("Start hotspot")
+            self.hs_btn.setIcon(_qicon(_ico_hotspot, 14, TEXT))
+
+    def on_hotspot_result(self, tag, ok, data):
+        self.hs_btn.setEnabled(True)
+        if tag == "status" and not ok:
+            self._sync_hotspot_btn()
+            return
+        if not ok:
+            self.hs_info.setText(data.get("error", "Could not change the hotspot."))
+            self._sync_hotspot_btn()
+            return
+        self.hotspot_on = bool(data.get("on"))
+        if self.hotspot_on and data.get("ssid"):
+            self.cfg["hotspot"]["ssid"] = data["ssid"]
+            if data.get("password"):
+                self.cfg["hotspot"]["password"] = data["password"]
+            self.cfg.save()
+            self._set_ssid.setText(self.cfg["hotspot"]["ssid"])
+            self._set_pass.setText(self.cfg["hotspot"]["password"])
+        self._sync_hotspot_btn()
+        self.hs_info.setText(f"Hotspot “{self.cfg['hotspot']['ssid']}” is on. Scan Join Wi-Fi, then Open controller."
+                             if self.hotspot_on else
+                             "Turn on mobile hotspot and connect your phone.")
+        self.refresh_networks()
+        self.set_qr_mode("wifi" if self.hotspot_on and self.connected_count == 0 else "app")
 
     # ---------- players ----------
     def on_players(self, snaps):
@@ -1739,3 +1929,14 @@ class PulsarWindow(QtWidgets.QMainWindow):
             names = self.cfg["keymaps"]
             self.cards[slot].combo.setCurrentText("Custom" if str(slot) in self.cfg["custom_maps"] else names[slot])
 
+    # ---------- window / tray ----------
+    def closeEvent(self, e):
+        if getattr(self, "tray", None) and self.tray.isVisible() and not getattr(self, "quitting", False):
+            e.ignore()
+            self.hide()
+            if not getattr(self, "_told", False):
+                self._told = True
+                self.tray.showMessage("Pulsar is still running", "Open it from the tray icon. Quit from there too.",
+                                      QtWidgets.QSystemTrayIcon.Information, 4000)
+        else:
+            e.accept()
