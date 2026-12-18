@@ -1,0 +1,3 @@
+PyQt5>=5.15
+aiohttp>=3.9
+segno>=1.6
