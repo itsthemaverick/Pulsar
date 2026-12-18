@@ -10,7 +10,8 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <title>Pulsar</title>
 <style>
-:root {
+/* ================= THEMES ================= */
+:root, [data-theme="pulsar"] {
     --bg-top:#2b2160; --bg-bot:#0a0716;
     --well-in:#07050f; --well-out:#150f2e;
     --dpad-hi:#403690; --dpad-lo:#21194a;
@@ -21,7 +22,59 @@
     --btn-b-hi:#ff7fbd; --btn-b-lo:#d1257a; --btn-b-sh:#5e0e38;
     --btn-a-hi:#b4ff8f; --btn-a-lo:#3fb52a; --btn-a-sh:#1b5210;
     --pill-hi:#40358a; --pill-lo:#241c52;
+    --scale:1;
 }
+[data-theme="snes-dark"] {
+    --bg-top:#252a38; --bg-bot:#101218; --well-in:#0c0e13; --well-out:#171b24;
+    --dpad-hi:#343949; --dpad-lo:#232733; --text:#eef2ff; --muted:#848ea3;
+    --accent:#38bdf8; --accent-glow:rgba(56,189,248,.55); --on-accent:#06131f;
+    --btn-y-hi:#4ade80; --btn-y-lo:#16a34a; --btn-y-sh:#0f5c2d;
+    --btn-x-hi:#60a5fa; --btn-x-lo:#2563eb; --btn-x-sh:#173a8a;
+    --btn-b-hi:#f87171; --btn-b-lo:#dc2626; --btn-b-sh:#7f1d1d;
+    --btn-a-hi:#facc15; --btn-a-lo:#ca8a04; --btn-a-sh:#713f12;
+    --pill-hi:#3a4052; --pill-lo:#232733;
+}
+[data-theme="gameboy"] {
+    --bg-top:#d6d3c9; --bg-bot:#b8b4a6; --well-in:#9f9b8e; --well-out:#c4c0b4;
+    --dpad-hi:#35373d; --dpad-lo:#1e2024; --text:#222429; --muted:#575961;
+    --accent:#9b1c48; --accent-glow:rgba(155,28,72,.45); --on-accent:#fff;
+    --btn-y-hi:#b52456; --btn-y-lo:#85163c; --btn-y-sh:#4d0a21;
+    --btn-x-hi:#b52456; --btn-x-lo:#85163c; --btn-x-sh:#4d0a21;
+    --btn-b-hi:#b52456; --btn-b-lo:#85163c; --btn-b-sh:#4d0a21;
+    --btn-a-hi:#b52456; --btn-a-lo:#85163c; --btn-a-sh:#4d0a21;
+    --pill-hi:#696b73; --pill-lo:#4a4c52;
+}
+[data-theme="cyber"] {
+    --bg-top:#180c2e; --bg-bot:#07050d; --well-in:#05030a; --well-out:#120b24;
+    --dpad-hi:#2b1d4d; --dpad-lo:#180f30; --text:#f0f9ff; --muted:#9b8ec4;
+    --accent:#00f5d4; --accent-glow:rgba(0,245,212,.65); --on-accent:#021410;
+    --btn-y-hi:#00f5d4; --btn-y-lo:#00a896; --btn-y-sh:#00544b;
+    --btn-x-hi:#c77dff; --btn-x-lo:#7b2cbf; --btn-x-sh:#3c096c;
+    --btn-b-hi:#ff4d94; --btn-b-lo:#c9184a; --btn-b-sh:#590d22;
+    --btn-a-hi:#fee440; --btn-a-lo:#d4a017; --btn-a-sh:#6e5208;
+    --pill-hi:#34235e; --pill-lo:#1c1236;
+}
+[data-theme="famicom"] {
+    --bg-top:#f2ead8; --bg-bot:#dfd3ba; --well-in:#6e1522; --well-out:#8f1d2c;
+    --dpad-hi:#2e2c2a; --dpad-lo:#1a1918; --text:#3d1217; --muted:#78554f;
+    --accent:#d4af37; --accent-glow:rgba(212,175,55,.6); --on-accent:#2a1c00;
+    --btn-y-hi:#e0b843; --btn-y-lo:#a88218; --btn-y-sh:#5e4709;
+    --btn-x-hi:#e0b843; --btn-x-lo:#a88218; --btn-x-sh:#5e4709;
+    --btn-b-hi:#c4273c; --btn-b-lo:#8c1525; --btn-b-sh:#4d0811;
+    --btn-a-hi:#c4273c; --btn-a-lo:#8c1525; --btn-a-sh:#4d0811;
+    --pill-hi:#423e3a; --pill-lo:#24211f;
+}
+[data-theme="oled"] {
+    --bg-top:#000; --bg-bot:#000; --well-in:#000; --well-out:#0a0a0a;
+    --dpad-hi:#1c1c1e; --dpad-lo:#0f0f10; --text:#e5e5e5; --muted:#737373;
+    --accent:#fff; --accent-glow:rgba(255,255,255,.45); --on-accent:#000;
+    --btn-y-hi:#262626; --btn-y-lo:#141414; --btn-y-sh:#000;
+    --btn-x-hi:#262626; --btn-x-lo:#141414; --btn-x-sh:#000;
+    --btn-b-hi:#262626; --btn-b-lo:#141414; --btn-b-sh:#000;
+    --btn-a-hi:#262626; --btn-a-lo:#141414; --btn-a-sh:#000;
+    --pill-hi:#262626; --pill-lo:#121212;
+}
+
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
 html, body {
     margin:0; padding:0; width:100%; height:100%; overflow:hidden;
@@ -38,6 +91,7 @@ button { font:inherit; color:inherit; }
     display:flex; flex-direction:column;
 }
 
+/* ================= HUD ================= */
 .hud { height:32px; flex-shrink:0; display:flex; align-items:center; justify-content:space-between; z-index:20; }
 .status-badge {
     display:flex; align-items:center; gap:8px; background:rgba(0,0,0,.28);
@@ -57,16 +111,39 @@ button { font:inherit; color:inherit; }
 }
 .chip.primary { background:var(--accent); color:var(--on-accent); border-color:transparent; }
 
+/* ================= SHOULDERS ================= */
+.shoulders { display:none; height:46px; flex-shrink:0; justify-content:space-between; gap:12px; margin:2px 0 0; }
+body.has-shoulders .shoulders { display:flex; }
+body.lefty .shoulders { flex-direction:row-reverse; }
+.shoulder {
+    flex:0 1 34%; border-radius:14px 14px 6px 6px; border:1px solid rgba(255,255,255,.12);
+    background:linear-gradient(180deg, var(--pill-hi), var(--pill-lo));
+    box-shadow:0 5px 0 rgba(0,0,0,.6); font-weight:900; font-size:13px; letter-spacing:1px; color:var(--muted);
+    transition:transform .04s, box-shadow .04s, background .04s;
+}
+.shoulder.pressed { transform:translateY(4px); box-shadow:0 1px 0 rgba(0,0,0,.6), 0 0 18px var(--accent-glow); background:var(--accent); color:var(--on-accent); }
+
+/* ================= DECK ================= */
 .deck { flex:1; min-height:0; display:flex; align-items:center; justify-content:space-between; position:relative; }
+body.lefty .deck { flex-direction:row-reverse; }
+.draggable { position:relative; }
+body.edit-mode .draggable { outline:2px dashed var(--accent); outline-offset:6px; border-radius:24px; cursor:grab; }
+.edit-banner {
+    display:none; position:fixed; top:48px; left:50%; transform:translateX(-50%);
+    background:var(--accent); color:var(--on-accent); padding:5px 14px; border-radius:999px;
+    font-size:11px; font-weight:800; z-index:30; box-shadow:0 4px 16px rgba(0,0,0,.4);
+}
+body.edit-mode .edit-banner { display:block; }
+
 .pad-well, .action-well {
-    --size:clamp(150px, 66dvh, 248px);
+    --size:calc(clamp(150px, 66dvh, 248px) * var(--scale));
     width:var(--size); height:var(--size); border-radius:50%; flex-shrink:0; position:relative;
     background:radial-gradient(circle, var(--well-in) 55%, var(--well-out) 100%);
     box-shadow:inset 0 6px 16px rgba(0,0,0,.65), 0 1px 0 rgba(255,255,255,.1);
 }
 .pad-well { display:flex; align-items:center; justify-content:center; }
 
-.dpad-cross { width:82%; height:82%; position:relative; pointer-events:none; }
+.dpad-cross { width:82%; height:82%; position:relative; }
 .dpad-arm {
     position:absolute; background:linear-gradient(145deg, var(--dpad-hi), var(--dpad-lo));
     border:1px solid rgba(255,255,255,.08); box-shadow:0 6px 0 rgba(0,0,0,.65), 0 10px 18px rgba(0,0,0,.35);
@@ -80,6 +157,16 @@ button { font:inherit; color:inherit; }
 .dpad-pivot { position:absolute; top:32%; left:32%; width:36%; height:36%; background:var(--dpad-lo); display:flex; align-items:center; justify-content:center; z-index:2; pointer-events:none; }
 .dpad-pivot::after { content:""; width:52%; height:52%; border-radius:50%; background:radial-gradient(circle at 60% 60%, var(--dpad-hi), #0d0f14); box-shadow:inset 0 2px 6px rgba(0,0,0,.75); }
 .dpad-arm.active { background:var(--accent); color:var(--on-accent); transform:scale(.95); box-shadow:0 2px 0 rgba(0,0,0,.6), 0 0 18px var(--accent-glow); z-index:3; }
+
+.stick-wrap { display:none; width:86%; height:86%; border-radius:50%; border:2px solid rgba(128,128,128,.25); position:relative; }
+.stick-knob {
+    width:44%; height:44%; border-radius:50%; background:radial-gradient(circle at 35% 35%, var(--dpad-hi), var(--dpad-lo));
+    border:2px solid var(--accent); box-shadow:0 6px 18px var(--accent-glow);
+    position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); pointer-events:none;
+}
+.pad-well[data-stick-type="analog"] .dpad-cross { display:none; }
+.pad-well[data-stick-type="analog"] .stick-wrap { display:block; }
+.pad-well[data-stick-type="slide"] .dpad-cross { pointer-events:none; }
 
 .center-hub { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; align-self:flex-end; padding-bottom:10px; gap:10px; }
 .pill-row { display:flex; gap:18px; }
@@ -98,6 +185,9 @@ button { font:inherit; color:inherit; }
     display:flex; align-items:center; justify-content:center; pointer-events:none;
     transition:transform .04s, box-shadow .04s, filter .04s;
 }
+.action-btn::after { content:""; position:absolute; inset:0; border-radius:50%; border:2px solid var(--accent); opacity:0; pointer-events:none; }
+.action-btn.pressed::after { animation:ring .32s ease-out; }
+@keyframes ring { from { opacity:.9; transform:scale(1); } to { opacity:0; transform:scale(1.55); } }
 .slot-top    { top:4%; left:50%; transform:translateX(-50%); }
 .slot-left   { top:50%; left:4%; transform:translateY(-50%); }
 .slot-right  { top:50%; right:4%; transform:translateY(-50%); }
@@ -109,7 +199,10 @@ button { font:inherit; color:inherit; }
 .action-btn.pressed { filter:brightness(1.18); box-shadow:0 2px 0 rgba(0,0,0,.6), 0 0 22px var(--accent-glow); }
 .slot-top.pressed, .slot-bottom.pressed { transform:translate(-50%, 4px) scale(.94); }
 .slot-left.pressed, .slot-right.pressed { transform:translate(0, calc(-50% + 4px)) scale(.94); }
+.turbo-dot { position:absolute; top:6%; right:6%; width:9px; height:9px; border-radius:50%; background:#fff; box-shadow:0 0 6px #fff; display:none; }
+.action-btn.turbo .turbo-dot { display:block; }
 
+/* ================= OVERLAYS ================= */
 .gate, .rotate-overlay {
     position:fixed; inset:0; z-index:90; display:none; flex-direction:column; align-items:center; justify-content:center;
     gap:12px; text-align:center; padding:24px; background:rgba(8,6,18,.94); color:#f3efff;
@@ -121,6 +214,31 @@ button { font:inherit; color:inherit; }
 @keyframes spin { to { transform:rotate(360deg); } }
 .rotate-overlay { z-index:100; background:#0a0716; }
 @media (orientation:portrait) { .rotate-overlay { display:flex; } }
+
+.modal-bg { display:none; position:fixed; inset:0; background:rgba(0,0,0,.72); backdrop-filter:blur(6px); z-index:50; align-items:center; justify-content:center; padding:10px; }
+.modal-bg.open { display:flex; }
+.modal {
+    width:100%; max-width:560px; max-height:94dvh; overflow-y:auto; touch-action:pan-y; overscroll-behavior:contain;
+    background:#161225; color:#f3efff; border:1px solid rgba(255,255,255,.12); border-radius:18px; padding:16px 18px;
+    display:flex; flex-direction:column; gap:15px; box-shadow:0 18px 40px rgba(0,0,0,.6);
+}
+.modal-head { display:flex; justify-content:space-between; align-items:center; }
+.modal-head h3 { margin:0; font-size:16px; }
+.setting-group { display:flex; flex-direction:column; gap:8px; }
+.setting-label { font-size:12px; font-weight:700; color:#a79ed6; }
+.opt-row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.opt-btn { background:#241d3f; border:1px solid rgba(255,255,255,.1); color:#f3efff; padding:8px 12px; border-radius:10px; font-size:12px; font-weight:600; cursor:pointer; }
+.opt-btn.selected { border-color:#ff4fa3; color:#ff8cc4; background:rgba(255,79,163,.14); }
+.modal input[type="range"] { width:100%; accent-color:#ff4fa3; }
+.hint { font-size:12px; color:#8f86bd; line-height:1.4; margin:0; }
+.swap-box { display:flex; align-items:center; gap:16px; }
+.swap-diamond { width:110px; height:110px; position:relative; flex-shrink:0; background:#0d0a1a; border-radius:50%; border:1px solid rgba(255,255,255,.08); }
+.swap-slot { position:absolute; width:34px; height:34px; border-radius:50%; padding:0; background:#241d3f; border:2px solid rgba(255,255,255,.18); color:#fff; font-weight:800; font-size:13px; cursor:pointer; }
+.swap-slot.picked { border-color:#ff4fa3; background:#b3175f; box-shadow:0 0 12px rgba(255,79,163,.6); }
+.swap-top { top:4px; left:50%; transform:translateX(-50%); } .swap-left { top:50%; left:4px; transform:translateY(-50%); }
+.swap-right { top:50%; right:4px; transform:translateY(-50%); } .swap-bottom { bottom:4px; left:50%; transform:translateX(-50%); }
+
+@media (prefers-reduced-motion:reduce) { .led.online, .led.wait, .spinner, .action-btn.pressed::after { animation:none; } }
 </style>
 </head>
 <body>
@@ -138,6 +256,8 @@ button { font:inherit; color:inherit; }
     <button class="chip primary" id="gateBtn" style="display:none; padding:9px 18px; font-size:13px">Try again</button>
 </div>
 
+<div class="edit-banner">Drag a pad to move it, then tap Done</div>
+
 <div class="console">
     <div class="hud">
         <div class="status-badge">
@@ -147,55 +267,178 @@ button { font:inherit; color:inherit; }
             <span id="pingText" style="opacity:.7">-- ms</span>
         </div>
         <div class="hud-controls">
+            <button class="chip primary" id="editDoneBtn" style="display:none">Done</button>
+            <button class="chip" id="settingsBtn">Customize</button>
             <button class="chip" id="fsBtn">Full screen</button>
         </div>
     </div>
 
+    <div class="shoulders">
+        <button class="shoulder" data-btn="l" aria-label="L">L</button>
+        <button class="shoulder" data-btn="r" aria-label="R">R</button>
+    </div>
+
     <div class="deck">
-        <div class="pad-well" id="leftPad">
+        <div class="pad-well draggable" id="leftPad" data-stick-type="slide">
             <div class="dpad-cross">
-                <div class="dpad-arm arm-up" id="armUp">▲</div>
-                <div class="dpad-arm arm-left" id="armLeft">◀</div>
+                <div class="dpad-arm arm-up" data-dir="up" id="armUp">▲</div>
+                <div class="dpad-arm arm-left" data-dir="left" id="armLeft">◀</div>
                 <div class="dpad-pivot"></div>
-                <div class="dpad-arm arm-right" id="armRight">▶</div>
-                <div class="dpad-arm arm-down" id="armDown">▼</div>
+                <div class="dpad-arm arm-right" data-dir="right" id="armRight">▶</div>
+                <div class="dpad-arm arm-down" data-dir="down" id="armDown">▼</div>
             </div>
+            <div class="stick-wrap"><div class="stick-knob" id="stickKnob"></div></div>
         </div>
 
-        <div class="center-hub">
+        <div class="center-hub draggable" id="centerHub">
             <div class="pill-row">
                 <div class="pill-wrap"><button class="btn-pill" data-btn="select" aria-label="Select"></button><span class="pill-label">Select</span></div>
                 <div class="pill-wrap"><button class="btn-pill" data-btn="start" aria-label="Start"></button><span class="pill-label">Start</span></div>
             </div>
         </div>
 
-        <div class="action-well" id="rightPad">
-            <div class="action-btn slot-top style-y" data-action="y">Y</div>
-            <div class="action-btn slot-left style-x" data-action="x">X</div>
-            <div class="action-btn slot-right style-b" data-action="b">B</div>
-            <div class="action-btn slot-bottom style-a" data-action="a">A</div>
+        <div class="action-well draggable" id="rightPad">
+            <div class="action-btn slot-top" id="slotTop" data-slot="top"><i class="turbo-dot"></i></div>
+            <div class="action-btn slot-left" id="slotLeft" data-slot="left"><i class="turbo-dot"></i></div>
+            <div class="action-btn slot-right" id="slotRight" data-slot="right"><i class="turbo-dot"></i></div>
+            <div class="action-btn slot-bottom" id="slotBottom" data-slot="bottom"><i class="turbo-dot"></i></div>
+        </div>
+    </div>
+</div>
+
+<label id="iosHap" aria-hidden="true" style="position:fixed;left:-200px;top:-200px;opacity:0;pointer-events:none"><input type="checkbox" switch></label>
+
+<div class="modal-bg" id="settingsModal">
+    <div class="modal">
+        <div class="modal-head"><h3>Customize</h3><button class="opt-btn" id="closeModalBtn">Close</button></div>
+
+        <div class="setting-group"><span class="setting-label">Theme</span>
+            <div class="opt-row" id="themeOpts">
+                <button class="opt-btn" data-theme="pulsar">Pulsar</button>
+                <button class="opt-btn" data-theme="snes-dark">SNES Dark</button>
+                <button class="opt-btn" data-theme="gameboy">Game Boy</button>
+                <button class="opt-btn" data-theme="cyber">Cyber Neon</button>
+                <button class="opt-btn" data-theme="famicom">Famicom</button>
+                <button class="opt-btn" data-theme="oled">Stealth OLED</button>
+            </div>
+        </div>
+
+        <div class="setting-group"><span class="setting-label">Direction control</span>
+            <div class="opt-row" id="stickOpts">
+                <button class="opt-btn" data-stick="slide">Slide D-pad</button>
+                <button class="opt-btn" data-stick="analog">Analog stick</button>
+                <button class="opt-btn" data-stick="click">Tap D-pad</button>
+            </div>
+        </div>
+
+        <div class="setting-group"><span class="setting-label">Layout</span>
+            <div class="opt-row">
+                <button class="opt-btn" id="leftyBtn">Left-handed</button>
+                <button class="opt-btn" id="shoulderBtn">L / R buttons</button>
+                <button class="opt-btn" id="startEditBtn">Move pads</button>
+                <button class="opt-btn" id="resetLayoutBtn">Reset layout</button>
+            </div>
+            <span class="setting-label">Pad size: <span id="scaleVal">100%</span></span>
+            <input type="range" id="scaleSlider" min="0.7" max="1.3" step="0.05" value="1">
+            <span class="setting-label">Direction dead zone: <span id="dzVal">11%</span></span>
+            <input type="range" id="dzSlider" min="0.05" max="0.3" step="0.01" value="0.11">
+        </div>
+
+        <div class="setting-group"><span class="setting-label">Buttons (tap two to swap)</span>
+            <div class="swap-box">
+                <div class="swap-diamond">
+                    <button class="swap-slot swap-top" data-swap-slot="top"></button>
+                    <button class="swap-slot swap-left" data-swap-slot="left"></button>
+                    <button class="swap-slot swap-right" data-swap-slot="right"></button>
+                    <button class="swap-slot swap-bottom" data-swap-slot="bottom"></button>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:6px">
+                    <button class="opt-btn" id="presetXbox">Xbox order</button>
+                    <button class="opt-btn" id="presetNintendo">Nintendo order</button>
+                </div>
+            </div>
+            <div class="opt-row"><button class="opt-btn" id="turboA">Turbo A</button><button class="opt-btn" id="turboB">Turbo B</button></div>
+        </div>
+
+        <div class="setting-group"><span class="setting-label">Haptics</span>
+            <div class="opt-row" id="hapOpts">
+                <button class="opt-btn" data-hap="off">Off</button>
+                <button class="opt-btn" data-hap="light">Light</button>
+                <button class="opt-btn" data-hap="medium">Medium</button>
+                <button class="opt-btn" data-hap="strong">Strong</button>
+                <button class="opt-btn" id="hapTest">Test</button>
+            </div>
+            <p class="hint" id="hapHint"></p>
+        </div>
+
+        <div class="setting-group">
+            <p class="hint" id="installHint"></p>
+            <div class="opt-row"><button class="opt-btn" id="leaveBtn">Leave game</button></div>
         </div>
     </div>
 </div>
 
 <script>
 "use strict";
+// ================= CONSTANTS & PREFS =================
 const BTN = { up:1, down:2, left:4, right:8, a:16, b:32, x:64, y:128, l:256, r:512, start:1024, select:2048 };
 const $ = id => document.getElementById(id);
+const DEFAULTS = {
+    theme:"pulsar", stickType:"slide", haptics:"medium", scale:1, deadzone:0.11, lefty:false, shoulders:false,
+    turbo:{ a:false, b:false },
+    abxy:{ top:"y", left:"x", right:"b", bottom:"a" },
+    positions:{ leftPad:{x:0,y:0}, rightPad:{x:0,y:0}, centerHub:{x:0,y:0} }
+};
 function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+let prefs = (() => {
+    let saved = {};
+    try { saved = JSON.parse(store("pulsar.prefs") || "null") || {}; } catch (e) {}
+    if (!Object.keys(saved).length) {                      // carry over the old Retro WiFi Pad settings
+        try {
+            const old = JSON.parse(store("retroPadPrefs") || "null");
+            if (old) saved = { theme: old.theme === "snes-dark" ? "pulsar" : old.theme, stickType: old.stickType, scale: old.scale,
+                               haptics: old.haptics === false ? "off" : "medium", abxy: old.abxy, positions: old.positions };
+        } catch (e) {}
+    }
+    const p = Object.assign({}, DEFAULTS, saved);
+    p.turbo = Object.assign({}, DEFAULTS.turbo, saved.turbo);
+    p.abxy = Object.assign({}, DEFAULTS.abxy, saved.abxy);
+    p.positions = Object.assign({}, DEFAULTS.positions, saved.positions);
+    return p;
+})();
+const savePrefs = () => store("pulsar.prefs", JSON.stringify(prefs));
+let editMode = false;
 
+// ================= HAPTICS =================
+const HAP_MULT = { off:0, light:.6, medium:1, strong:1.7 };
+const hasVibrate = typeof navigator.vibrate === "function";
+let lastIos = 0;
+function buzz(ms) {
+    const m = HAP_MULT[prefs.haptics];
+    if (!m) return;
+    if (hasVibrate) { navigator.vibrate(Math.max(4, Math.round(ms * m))); return; }
+    const now = performance.now();                           // iOS 17.4+: a switch toggle gives a native tick
+    if (now - lastIos > 35) { lastIos = now; $("iosHap").click(); }
+}
+function pattern(p) { if (hasVibrate && HAP_MULT[prefs.haptics]) navigator.vibrate(p); else buzz(20); }
+
+// ================= INPUT STATE =================
 let held = 0, lx = 0, ly = 0;
 const counts = {};
+let turboPhaseOff = false;
+const turboMask = () => (prefs.turbo.a ? BTN.a : 0) | (prefs.turbo.b ? BTN.b : 0);
+const effective = () => (turboPhaseOff ? held & ~turboMask() : held);
 let lastSent = -1, lastLx = 0, lastLy = 0, dirty = false;
 
 function commit() { if (!dirty) { dirty = true; queueMicrotask(flush); } }
 function flush() {
     dirty = false;
-    if (held === lastSent && lx === lastLx && ly === lastLy) return;
+    const e = effective();
+    if (e === lastSent && lx === lastLx && ly === lastLy) return;
     sendState();
 }
 function sendState() {
-    lastSent = held; lastLx = lx; lastLy = ly;
+    lastSent = effective(); lastLx = lx; lastLy = ly;
     if (!ws || ws.readyState !== 1 || !welcomed) return;
     const b = new ArrayBuffer(5), dv = new DataView(b);
     dv.setUint8(0, 1); dv.setUint16(1, lastSent, true); dv.setInt8(3, lx); dv.setInt8(4, ly);
@@ -211,22 +454,31 @@ function releaseAll() {
     for (const k in counts) delete counts[k];
     actionPtrs.clear();
     document.querySelectorAll(".pressed, .dpad-arm.active").forEach(el => el.classList.remove("pressed", "active"));
+    $("stickKnob").style.transform = "translate(-50%, -50%)";
     leftPointerId = null;
     commit();
 }
 document.addEventListener("visibilitychange", () => { if (document.hidden) releaseAll(); else { connect(); keepAwake(); } });
 window.addEventListener("blur", releaseAll);
-window.addEventListener("pagehide", releaseAll);
+window.addEventListener("pagehide", () => { releaseAll(); });
 window.addEventListener("contextmenu", e => e.preventDefault());
 document.addEventListener("gesturestart", e => e.preventDefault());
 
+setInterval(() => {                                          // turbo clock (only matters while a turbo button is held)
+    turboPhaseOff = !turboPhaseOff;
+    if (held & turboMask()) commit();
+}, 62);
+
+// ================= CONNECTION =================
 const params = new URLSearchParams(location.search);
 const token = params.get("k") || store("pulsar.k") || "";
 if (params.get("k")) store("pulsar.k", token);
 const cid = store("pulsar.id") || (() => { const v = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); store("pulsar.id", v); return v; })();
 let ws = null, welcomed = false, kicked = false, failures = 0, retryTimer = null, hbTimer = null, pingTimer = null, lastRtt = null;
 
-const led = $("led"), statusText = $("statusText"), pingText = $("pingText"), slotTag = $("slotTag"), gate = $("gate");
+const led = $("led"), statusText = $("statusText"), pingText = $("pingText"), slotTag = $("slotTag");
+const gate = $("gate");
+
 function showGate(title, body, { spin = false, btn = null } = {}) {
     $("gateTitle").textContent = title; $("gateBody").textContent = body;
     $("gateSpin").style.display = spin ? "block" : "none";
@@ -235,13 +487,16 @@ function showGate(title, body, { spin = false, btn = null } = {}) {
 }
 const hideGate = () => gate.classList.remove("show");
 function setStatus(kind, text) { led.className = "led " + kind; statusText.textContent = text; if (kind !== "online") pingText.textContent = "-- ms"; }
+
 function deviceName() {
-    const ua = navigator.userAgent, m = ua.match(/Android[^;]*;\s*([^;)]+?)(?:\s+Build|\))/);
+    const ua = navigator.userAgent;
+    const m = ua.match(/Android[^;]*;\s*([^;)]+?)(?:\s+Build|\))/);
     if (m) return m[1].trim();
     if (/iPhone/.test(ua)) return "iPhone"; if (/iPad/.test(ua)) return "iPad";
     return "Phone";
 }
 function sendJSON(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+function sendCfg() { sendJSON({ t:"cfg", cfg:{ stick:prefs.stickType, lefty:prefs.lefty, shoulders:prefs.shoulders } }); }
 
 function connect() {
     if (kicked) return;
@@ -249,7 +504,7 @@ function connect() {
     if (ws && ws.readyState <= 1) return;
     clearTimeout(retryTimer);
     setStatus("wait", failures ? "Reconnecting" : "Connecting");
-    if (!welcomed) showGate("Finding your PC", "Keep Pulsar open on your computer and stay on the same Wi-Fi.", { spin:true });
+    if (!welcomed) showGate("Finding your PC", failures > 3 ? "Still looking. Check that Pulsar is running and this phone is on the same Wi-Fi or on the Pulsar hotspot." : "Keep Pulsar open on your computer and stay on the same Wi-Fi.", { spin:true });
     let sock;
     try { sock = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws?k=${encodeURIComponent(token)}`); }
     catch (e) { scheduleRetry(); return; }
@@ -262,7 +517,7 @@ function connect() {
         clearInterval(hbTimer); clearInterval(pingTimer);
         const was = welcomed; welcomed = false; failures++;
         setStatus(kicked ? "" : "wait", kicked ? "Removed" : "Reconnecting");
-        if (was) releaseAll();
+        if (was) { releaseAll(); pattern([40, 60, 40]); }
         scheduleRetry();
     };
 }
@@ -278,22 +533,24 @@ function onMessage(m) {
             document.documentElement.style.setProperty("--slot", m.color);
             slotTag.textContent = "P" + (m.slot + 1); slotTag.classList.add("show");
             setStatus("online", "Live");
-            sendState();
-            hbTimer = setInterval(sendState, 400);
+            sendCfg(); sendState(); pattern([25, 40, 25]);
+            hbTimer = setInterval(sendState, 400);           // heartbeat = full state, heals anything lost
             pingTimer = setInterval(() => sendJSON({ t:"ping", n:performance.now(), rtt:lastRtt }), 1000);
             break;
         case "pong": lastRtt = Math.round(performance.now() - m.n); pingText.textContent = lastRtt + " ms"; break;
         case "full": kicked = false; welcomed = false; showGate("Both player slots are taken", "Free a slot in Pulsar on your PC, then try again.", { btn:"Try again" }); setStatus("", "Full"); break;
         case "kick": kicked = true; showGate("Removed from the game", "The PC disconnected this phone.", { btn:"Rejoin" }); break;
+        case "hap": if (Array.isArray(m.p)) pattern(m.p); break;
     }
 }
 $("gateBtn").addEventListener("click", () => { kicked = false; failures = 0; connect(); });
 window.addEventListener("online", () => { failures = 0; connect(); });
 
+// ================= KEEP SCREEN AWAKE =================
 let wakeLock = null, nosleepVideo = null;
 async function keepAwake() {
     try { if ("wakeLock" in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => wakeLock = null); return; } } catch (e) {}
-    if (wakeLock || nosleepVideo || !HTMLCanvasElement.prototype.captureStream) return;
+    if (wakeLock || nosleepVideo || !HTMLCanvasElement.prototype.captureStream) return;   // plain http has no Wake Lock: play a silent canvas video instead
     try {
         const c = document.createElement("canvas"); c.width = c.height = 2;
         const g = c.getContext("2d"); let t = 0; setInterval(() => { g.fillStyle = (t++ & 1) ? "#000" : "#010101"; g.fillRect(0, 0, 2, 2); }, 1000);
@@ -303,32 +560,64 @@ async function keepAwake() {
 }
 window.addEventListener("pointerdown", keepAwake, { once:true });
 
-const leftPad = $("leftPad");
+// ================= LEFT PAD =================
+const leftPad = $("leftPad"), stickKnob = $("stickKnob");
 const arms = { up:$("armUp"), down:$("armDown"), left:$("armLeft"), right:$("armRight") };
 let leftPointerId = null;
 
 function updateLeftPad(cx0, cy0) {
     const rect = leftPad.getBoundingClientRect();
-    const dx = cx0 - (rect.left + rect.width / 2), dy = cy0 - (rect.top + rect.height / 2);
+    const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+    let dx = cx0 - cx, dy = cy0 - cy;
+    const dist = Math.hypot(dx, dy);
+    const dead = rect.width * prefs.deadzone;
     const desired = { up:false, down:false, left:false, right:false };
-    if (Math.hypot(dx, dy) > rect.width * 0.11) {
+    if (dist > dead) {
         const a = Math.atan2(dy, dx) * 180 / Math.PI;
         desired.up = a >= -157.5 && a <= -22.5; desired.down = a >= 22.5 && a <= 157.5;
         desired.right = a >= -67.5 && a <= 67.5; desired.left = a >= 112.5 || a <= -112.5;
     }
-    setAxis((desired.right ? 127 : 0) - (desired.left ? 127 : 0), (desired.down ? 127 : 0) - (desired.up ? 127 : 0));
-    for (const dir in desired) { arms[dir].classList.toggle("active", desired[dir]); setBit(dir, desired[dir]); }
+    if (prefs.stickType === "analog") {
+        const maxD = rect.width * 0.28, k = dist > maxD ? maxD / dist : 1;
+        dx *= k; dy *= k;
+        stickKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+        setAxis(dist > dead ? dx / maxD * 127 : 0, dist > dead ? dy / maxD * 127 : 0);
+    } else {
+        setAxis((desired.right ? 127 : 0) - (desired.left ? 127 : 0), (desired.down ? 127 : 0) - (desired.up ? 127 : 0));
+    }
+    for (const dir in desired) {
+        const was = arms[dir].classList.contains("active");
+        if (desired[dir] !== was) { arms[dir].classList.toggle("active", desired[dir]); if (desired[dir]) buzz(12); }
+        setBit(dir, desired[dir]);
+    }
 }
 function resetLeftPad() {
-    leftPointerId = null;
+    leftPointerId = null; stickKnob.style.transform = "translate(-50%, -50%)";
     for (const dir in arms) { arms[dir].classList.remove("active"); setBit(dir, false); }
     setAxis(0, 0);
 }
-leftPad.addEventListener("pointerdown", e => { if (leftPointerId !== null) return; e.preventDefault(); leftPointerId = e.pointerId; leftPad.setPointerCapture(e.pointerId); updateLeftPad(e.clientX, e.clientY); });
+leftPad.addEventListener("pointerdown", e => {
+    if (editMode || prefs.stickType === "click" || leftPointerId !== null) return;
+    e.preventDefault(); leftPointerId = e.pointerId; leftPad.setPointerCapture(e.pointerId); updateLeftPad(e.clientX, e.clientY);
+});
 leftPad.addEventListener("pointermove", e => { if (e.pointerId === leftPointerId) updateLeftPad(e.clientX, e.clientY); });
 ["pointerup", "pointercancel", "lostpointercapture"].forEach(t => leftPad.addEventListener(t, e => { if (e.pointerId === leftPointerId) resetLeftPad(); }));
 
-const rightPad = $("rightPad"), actionBtns = [...document.querySelectorAll(".action-btn")], actionPtrs = new Map();
+document.querySelectorAll(".dpad-arm").forEach(arm => {
+    const dir = arm.dataset.dir;
+    arm.addEventListener("pointerdown", e => {
+        if (editMode || prefs.stickType !== "click") return;
+        e.preventDefault(); arm.setPointerCapture(e.pointerId); arm.classList.add("active"); buzz(16); setBit(dir, true);
+        setAxis((dir === "right" ? 127 : dir === "left" ? -127 : lx), (dir === "down" ? 127 : dir === "up" ? -127 : ly));
+    });
+    const rel = () => { if (prefs.stickType !== "click") return; arm.classList.remove("active"); setBit(dir, false); if (dir === "left" || dir === "right") setAxis(0, ly); else setAxis(lx, 0); };
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(t => arm.addEventListener(t, rel));
+});
+
+// ================= A / B / X / Y (rolling thumb) =================
+const rightPad = $("rightPad");
+const actionBtns = [...document.querySelectorAll(".action-btn")];
+const actionPtrs = new Map();                                // pointerId -> button element under that finger
 function hitAction(x, y) {
     let best = null, bd = Infinity;
     for (const b of actionBtns) {
@@ -337,23 +626,95 @@ function hitAction(x, y) {
     }
     return best;
 }
+function pressAction(b) { hold(b.dataset.action); b.classList.add("pressed"); buzz(22); }
+function releaseAction(b) { drop(b.dataset.action); if (!counts[b.dataset.action]) b.classList.remove("pressed"); }
 function moveFinger(id, b) {
     const prev = actionPtrs.get(id) || null;
     if (prev === b) return;
-    if (prev) { drop(prev.dataset.action); if (!counts[prev.dataset.action]) prev.classList.remove("pressed"); }
-    if (b) { hold(b.dataset.action); b.classList.add("pressed"); }
+    if (prev) releaseAction(prev);
+    if (b) pressAction(b);
     actionPtrs.set(id, b);
 }
-rightPad.addEventListener("pointerdown", e => { e.preventDefault(); rightPad.setPointerCapture(e.pointerId); actionPtrs.set(e.pointerId, null); moveFinger(e.pointerId, hitAction(e.clientX, e.clientY)); });
-rightPad.addEventListener("pointermove", e => { if (actionPtrs.has(e.pointerId)) moveFinger(e.pointerId, hitAction(e.clientX, e.clientY)); });
+rightPad.addEventListener("pointerdown", e => { if (editMode) return; e.preventDefault(); rightPad.setPointerCapture(e.pointerId); actionPtrs.set(e.pointerId, null); moveFinger(e.pointerId, hitAction(e.clientX, e.clientY)); });
+rightPad.addEventListener("pointermove", e => { if (!editMode && actionPtrs.has(e.pointerId)) moveFinger(e.pointerId, hitAction(e.clientX, e.clientY)); });
 ["pointerup", "pointercancel", "lostpointercapture"].forEach(t => rightPad.addEventListener(t, e => { if (actionPtrs.has(e.pointerId)) { moveFinger(e.pointerId, null); actionPtrs.delete(e.pointerId); } }));
 
+// ================= PILLS & SHOULDERS =================
 document.querySelectorAll("[data-btn]").forEach(el => {
-    const name = el.dataset.btn, ids = new Set();
-    el.addEventListener("pointerdown", e => { e.preventDefault(); el.setPointerCapture(e.pointerId); ids.add(e.pointerId); el.classList.add("pressed"); hold(name); });
+    const name = el.dataset.btn, ids = new Set(), ms = el.classList.contains("shoulder") ? 26 : 16;
+    el.addEventListener("pointerdown", e => { if (editMode) return; e.preventDefault(); el.setPointerCapture(e.pointerId); ids.add(e.pointerId); el.classList.add("pressed"); buzz(ms); hold(name); });
     const up = e => { if (!ids.delete(e.pointerId)) return; drop(name); if (!ids.size) el.classList.remove("pressed"); };
     ["pointerup", "pointercancel", "lostpointercapture"].forEach(t => el.addEventListener(t, up));
 });
+
+// ================= DRAG TO REPOSITION =================
+document.querySelectorAll(".draggable").forEach(el => {
+    let id = null, sx = 0, sy = 0, ox = 0, oy = 0;
+    el.addEventListener("pointerdown", e => { if (!editMode) return; e.preventDefault(); id = e.pointerId; el.setPointerCapture(id); sx = e.clientX; sy = e.clientY; ox = prefs.positions[el.id].x; oy = prefs.positions[el.id].y; });
+    el.addEventListener("pointermove", e => { if (!editMode || e.pointerId !== id) return; const x = Math.round(ox + e.clientX - sx), y = Math.round(oy + e.clientY - sy); prefs.positions[el.id] = { x, y }; el.style.transform = `translate(${x}px, ${y}px)`; });
+    const end = e => { if (e.pointerId !== id) return; id = null; savePrefs(); };
+    el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
+});
+
+// ================= SETTINGS =================
+const modal = $("settingsModal");
+let picked = null;
+function renderAbxy() {
+    for (const [slot, id] of Object.entries({ top:"slotTop", left:"slotLeft", right:"slotRight", bottom:"slotBottom" })) {
+        const el = $(id), letter = prefs.abxy[slot];
+        el.dataset.action = letter;
+        el.firstChild && el.firstChild.nodeType === 3 ? (el.firstChild.nodeValue = letter.toUpperCase()) : el.insertBefore(document.createTextNode(letter.toUpperCase()), el.firstChild);
+        el.classList.remove("style-a", "style-b", "style-x", "style-y"); el.classList.add("style-" + letter);
+        el.classList.toggle("turbo", !!prefs.turbo[letter]);
+        const sw = document.querySelector(`.swap-slot[data-swap-slot="${slot}"]`);
+        sw.textContent = letter.toUpperCase(); sw.classList.toggle("picked", picked === slot);
+    }
+}
+const sel = (sel, fn) => document.querySelectorAll(sel).forEach(fn);
+function applyPrefs() {
+    document.documentElement.setAttribute("data-theme", prefs.theme);
+    document.documentElement.style.setProperty("--scale", prefs.scale);
+    document.body.classList.toggle("lefty", prefs.lefty);
+    document.body.classList.toggle("has-shoulders", prefs.shoulders);
+    leftPad.setAttribute("data-stick-type", prefs.stickType);
+    $("scaleSlider").value = prefs.scale; $("scaleVal").textContent = Math.round(prefs.scale * 100) + "%";
+    $("dzSlider").value = prefs.deadzone; $("dzVal").textContent = Math.round(prefs.deadzone * 100) + "%";
+    $("leftyBtn").classList.toggle("selected", prefs.lefty); $("shoulderBtn").classList.toggle("selected", prefs.shoulders);
+    $("turboA").classList.toggle("selected", prefs.turbo.a); $("turboB").classList.toggle("selected", prefs.turbo.b);
+    sel("#themeOpts .opt-btn", b => b.classList.toggle("selected", b.dataset.theme === prefs.theme));
+    sel("#stickOpts .opt-btn", b => b.classList.toggle("selected", b.dataset.stick === prefs.stickType));
+    sel("#hapOpts [data-hap]", b => b.classList.toggle("selected", b.dataset.hap === prefs.haptics));
+    for (const [id, p] of Object.entries(prefs.positions)) { const el = $(id); if (el) el.style.transform = `translate(${p.x}px, ${p.y}px)`; }
+    renderAbxy();
+}
+const change = fn => () => { fn(); savePrefs(); applyPrefs(); sendCfg(); };
+
+sel(".swap-slot", btn => btn.addEventListener("click", () => {
+    const slot = btn.dataset.swapSlot; buzz(20);
+    if (!picked) picked = slot;
+    else if (picked === slot) picked = null;
+    else { [prefs.abxy[picked], prefs.abxy[slot]] = [prefs.abxy[slot], prefs.abxy[picked]]; picked = null; releaseAll(); savePrefs(); }
+    renderAbxy();
+}));
+$("presetXbox").addEventListener("click", () => { prefs.abxy = { top:"y", left:"x", right:"b", bottom:"a" }; picked = null; releaseAll(); savePrefs(); renderAbxy(); buzz(20); });
+$("presetNintendo").addEventListener("click", () => { prefs.abxy = { top:"x", left:"y", right:"a", bottom:"b" }; picked = null; releaseAll(); savePrefs(); renderAbxy(); buzz(20); });
+sel("#themeOpts .opt-btn", b => b.addEventListener("click", change(() => { prefs.theme = b.dataset.theme; buzz(15); })));
+sel("#stickOpts .opt-btn", b => b.addEventListener("click", change(() => { resetLeftPad(); prefs.stickType = b.dataset.stick; buzz(15); })));
+sel("#hapOpts [data-hap]", b => b.addEventListener("click", change(() => { prefs.haptics = b.dataset.hap; buzz(30); })));
+$("hapTest").addEventListener("click", () => buzz(40));
+$("leftyBtn").addEventListener("click", change(() => { prefs.lefty = !prefs.lefty; releaseAll(); }));
+$("shoulderBtn").addEventListener("click", change(() => { prefs.shoulders = !prefs.shoulders; releaseAll(); }));
+$("turboA").addEventListener("click", change(() => { prefs.turbo.a = !prefs.turbo.a; }));
+$("turboB").addEventListener("click", change(() => { prefs.turbo.b = !prefs.turbo.b; }));
+$("scaleSlider").addEventListener("input", change(() => { prefs.scale = parseFloat($("scaleSlider").value); }));
+$("dzSlider").addEventListener("input", change(() => { prefs.deadzone = parseFloat($("dzSlider").value); }));
+$("settingsBtn").addEventListener("click", () => { picked = null; renderAbxy(); modal.classList.add("open"); });
+$("closeModalBtn").addEventListener("click", () => modal.classList.remove("open"));
+modal.addEventListener("click", e => { if (e.target === modal) modal.classList.remove("open"); });
+$("startEditBtn").addEventListener("click", () => { releaseAll(); editMode = true; document.body.classList.add("edit-mode"); $("editDoneBtn").style.display = "inline-block"; modal.classList.remove("open"); });
+$("editDoneBtn").addEventListener("click", () => { editMode = false; document.body.classList.remove("edit-mode"); $("editDoneBtn").style.display = "none"; });
+$("resetLayoutBtn").addEventListener("click", change(() => { prefs.positions = JSON.parse(JSON.stringify(DEFAULTS.positions)); prefs.abxy = { ...DEFAULTS.abxy }; prefs.scale = 1; prefs.deadzone = DEFAULTS.deadzone; prefs.lefty = false; picked = null; }));
+$("leaveBtn").addEventListener("click", () => { sendJSON({ t:"bye" }); kicked = true; try { ws.close(); } catch (e) {} modal.classList.remove("open"); showGate("You left the game", "Your player slot is free for someone else.", { btn:"Rejoin" }); });
 
 $("fsBtn").addEventListener("click", async () => {
     const d = document.documentElement;
@@ -363,7 +724,10 @@ $("fsBtn").addEventListener("click", async () => {
     } else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 });
 if (!document.documentElement.requestFullscreen) $("fsBtn").style.display = "none";
+$("hapHint").textContent = hasVibrate ? "Vibration strength scales with your choice." : "This browser has no vibration control. On iPhone, haptics are a single tick per press (iOS 17.4 or newer).";
+$("installHint").textContent = /iPhone|iPad/.test(navigator.userAgent) ? "For full screen on iPhone: Share, then Add to Home Screen." : "Tip: use your browser menu's Add to Home screen to open Pulsar without the address bar.";
 
+applyPrefs();
 connect();
 </script>
 </body>
