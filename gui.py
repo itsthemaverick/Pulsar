@@ -1254,3 +1254,488 @@ class Bridge(QtCore.QObject):
     state = pyqtSignal(int, int, int, int)
     hotspot = pyqtSignal(str, bool, dict)
 
+
+# ---------------------------------------------------------------------------
+# Custom frameless title bar
+# ---------------------------------------------------------------------------
+class TitleBar(QtWidgets.QWidget):
+    """Custom title bar with logo, drag-to-move, double-click maximize, and window controls."""
+
+    def __init__(self, win):
+        super().__init__(win)
+        self._win = win
+        self._drag_pos = None
+        self.setFixedHeight(42)
+
+        lay = QtWidgets.QHBoxLayout(self)
+        lay.setContentsMargins(18, 8, 12, 2)
+        lay.setSpacing(10)
+
+        logo = QtWidgets.QLabel()
+        logo.setPixmap(_pixmap_icon(_ico_logo, 22, ACCENT))
+        logo.setFixedSize(22, 22)
+        title = QtWidgets.QLabel("Pulsar")
+        title.setFont(_ui_font(15, QtGui.QFont.DemiBold))
+
+        self.btn_min = QtWidgets.QPushButton()
+        self.btn_min.setObjectName("winBtn")
+        self.btn_min.setFixedSize(34, 28)
+        self.btn_min.setIcon(_qicon(_ico_win_min, 14, MUTED))
+        self.btn_min.setToolTip("Minimize")
+        self.btn_min.clicked.connect(win.showMinimized)
+
+        self.btn_max = QtWidgets.QPushButton()
+        self.btn_max.setObjectName("winBtn")
+        self.btn_max.setFixedSize(34, 28)
+        self.btn_max.setIcon(_qicon(_ico_win_max, 13, MUTED))
+        self.btn_max.setToolTip("Maximize")
+        self.btn_max.clicked.connect(win.toggle_maximize)
+
+        self.btn_close = QtWidgets.QPushButton()
+        self.btn_close.setObjectName("winCloseBtn")
+        self.btn_close.setFixedSize(34, 28)
+        self.btn_close.setIcon(_qicon(_ico_win_close, 13, MUTED))
+        self.btn_close.setToolTip("Hide to tray")
+        self.btn_close.clicked.connect(win.close)
+
+        lay.addWidget(logo)
+        lay.addWidget(title)
+        lay.addStretch()
+        lay.addWidget(self.btn_min)
+        lay.addWidget(self.btn_max)
+        lay.addWidget(self.btn_close)
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton and not isinstance(self.childAt(e.pos()), QtWidgets.QAbstractButton):
+            self._drag_pos = e.globalPos() - self._win.frameGeometry().topLeft()
+            e.accept()
+
+    def mouseMoveEvent(self, e):
+        if self._drag_pos is not None and (e.buttons() & Qt.LeftButton) and not self._win.isMaximized():
+            self._win.move(e.globalPos() - self._drag_pos)
+            e.accept()
+
+    def mouseReleaseEvent(self, e):
+        self._drag_pos = None
+
+    def mouseDoubleClickEvent(self, e):
+        if e.button() == Qt.LeftButton and not isinstance(self.childAt(e.pos()), QtWidgets.QAbstractButton):
+            self._win.toggle_maximize()
+            e.accept()
+
+
+# ---------------------------------------------------------------------------
+# Main application window
+# ---------------------------------------------------------------------------
+class PulsarWindow(QtWidgets.QMainWindow):
+    def __init__(self, config, server, bridge):
+        super().__init__()
+        self.cfg, self.server, self.bridge = config, server, bridge
+        self.hotspot_on = False
+        self.qr_mode = "app"
+        self.connected_count = 0
+        self._win_framed = False
+        self._resize_edge = None
+        self._resize_origin = None
+        self._resize_geom = None
+
+        self.setWindowTitle("Pulsar")
+        self.setWindowIcon(build_app_icon())
+        self.setWindowFlags(Qt.Window | Qt.FramelessWindowHint)
+        self.setMinimumSize(1000, 640)
+        self.resize(1180, 700)
+        self.setStyleSheet(QSS)
+
+        root = QtWidgets.QWidget()
+        self.setCentralWidget(root)
+        outer = QtWidgets.QVBoxLayout(root)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        self.titlebar = TitleBar(self)
+        outer.addWidget(self.titlebar)
+
+        body = QtWidgets.QHBoxLayout()
+        body.setContentsMargins(16, 6, 16, 8)
+        body.setSpacing(16)
+        outer.addLayout(body, 1)
+
+        # ---- left sidebar
+        sidebar = GlassCard(radius=RADIUS_CARD, glow_left=True)
+        sidebar.setFixedWidth(116)
+        s_lay = QtWidgets.QVBoxLayout(sidebar)
+        s_lay.setContentsMargins(8, 14, 8, 12)
+        s_lay.setSpacing(6)
+
+        self._nav_group = QtWidgets.QButtonGroup(self)
+        self._nav_group.setExclusive(True)
+        self._nav_items = []
+        nav_defs = [
+            ("Home", _ico_home),
+            ("Settings", _ico_settings),
+            ("About", _ico_info),
+            ("Help", _ico_help),
+        ]
+        for idx, (label, ico_fn) in enumerate(nav_defs):
+            btn = NavButton(label, ico_fn)
+            btn.clicked.connect(lambda _=False, i=idx: self._select_page(i))
+            self._nav_group.addButton(btn, idx)
+            self._nav_items.append((btn, ico_fn))
+            s_lay.addWidget(btn)
+
+        s_lay.addStretch()
+        crown = QtWidgets.QLabel()
+        crown.setPixmap(_pixmap_icon(_ico_crown, 20, ACCENT))
+        crown.setAlignment(Qt.AlignCenter)
+        crown_glow = QtWidgets.QGraphicsDropShadowEffect(crown)
+        crown_glow.setBlurRadius(14)
+        crown_glow.setOffset(0, 0)
+        crown_glow.setColor(QtGui.QColor(255, 45, 61, 130))
+        crown.setGraphicsEffect(crown_glow)
+        tagline = QtWidgets.QLabel("Play. Connect. Control.")
+        tagline.setAlignment(Qt.AlignCenter)
+        tagline.setStyleSheet(f"color: {MUTED}; font-size: 9px; font-weight: 500;")
+        s_lay.addWidget(crown)
+        s_lay.addSpacing(2)
+        s_lay.addWidget(tagline)
+        body.addWidget(sidebar)
+
+        # ---- main stacked area + bottom info bar
+        content_col = QtWidgets.QVBoxLayout()
+        content_col.setSpacing(10)
+        body.addLayout(content_col, 1)
+
+        self.stack = QtWidgets.QStackedWidget()
+        content_col.addWidget(self.stack, 1)
+
+        self.stack.addWidget(self._build_home_page())
+        # Bottom info bar
+        foot_row = QtWidgets.QHBoxLayout()
+        foot_row.setContentsMargins(0, 0, 0, 6)
+        foot_row.setSpacing(7)
+        foot_row.addStretch()
+        foot_ico = QtWidgets.QLabel()
+        foot_ico.setPixmap(_pixmap_icon(_ico_info, 15, MUTED))
+        foot = QtWidgets.QLabel(
+            "Pulsar works best with a stable Wi-Fi connection. Make sure both devices are on the same network."
+        )
+        foot.setObjectName("muted")
+        foot_row.addWidget(foot_ico)
+        foot_row.addWidget(foot)
+        foot_row.addStretch()
+        content_col.addLayout(foot_row)
+
+        self._select_page(0)
+        self.bridge.players.connect(self.on_players)
+        self.bridge.state.connect(self.on_state)
+        self.bridge.hotspot.connect(self.on_hotspot_result)
+        self.refresh_networks()
+        self.set_qr_mode("app")
+        self.on_players([p.snapshot() for p in self.server.players])
+    # ---------- page builders ----------
+    def _build_home_page(self):
+        page = QtWidgets.QWidget()
+        outer = QtWidgets.QHBoxLayout(page)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(16)
+
+        # ---- center card: Scan to play
+        center = GlassCard(radius=RADIUS_CARD)
+        center.setMinimumWidth(366)
+        center.setMaximumWidth(450)
+        ll = QtWidgets.QVBoxLayout(center)
+        ll.setContentsMargins(18, 16, 18, 16)
+        ll.setSpacing(8)
+
+        # Header + segmented toggle
+        hdr = QtWidgets.QHBoxLayout()
+        hdr.setSpacing(10)
+        radar_badge = QtWidgets.QLabel()
+        radar_badge.setFixedSize(32, 32)
+        radar_badge.setAlignment(Qt.AlignCenter)
+        radar_badge.setPixmap(_pixmap_icon(_ico_radar, 24, ACCENT))
+
+        title_col = QtWidgets.QVBoxLayout()
+        title_col.setSpacing(1)
+        t = QtWidgets.QLabel("Scan to play")
+        t.setObjectName("h1")
+        sub = QtWidgets.QLabel("Join with your phone camera")
+        sub.setObjectName("caption")
+        title_col.addWidget(t)
+        title_col.addWidget(sub)
+
+        self.seg_holder = QtWidgets.QFrame()
+        self.seg_holder.setObjectName("segWrap")
+        self.seg = QtWidgets.QHBoxLayout(self.seg_holder)
+        self.seg.setContentsMargins(3, 3, 3, 3)
+        self.seg.setSpacing(3)
+        self.btn_wifi = QtWidgets.QPushButton("Join Wi-Fi")
+        self.btn_app = QtWidgets.QPushButton("Open controller")
+        self.btn_wifi.setToolTip("Step 1: Join the PC's hotspot Wi-Fi")
+        self.btn_app.setToolTip("Step 2: Open the controller in your phone browser")
+        for b, m, ico in (
+            (self.btn_wifi, "wifi", _ico_wifi),
+            (self.btn_app, "app", _ico_pad),
+        ):
+            b.setObjectName("segBtn")
+            b.setCheckable(True)
+            b.setCursor(Qt.PointingHandCursor)
+            b.setIcon(_qicon(ico, 13, TEXT))
+            b.clicked.connect(lambda _=False, mode=m: self.set_qr_mode(mode))
+            self.seg.addWidget(b)
+
+        hdr.addWidget(radar_badge)
+        hdr.addLayout(title_col, 1)
+        hdr.addWidget(self.seg_holder)
+        ll.addLayout(hdr)
+
+        ll.addStretch(1)
+        self.qr = QrWidget()
+        ll.addWidget(self.qr, 0, Qt.AlignHCenter)
+
+        # Caption under QR
+        hint_row = QtWidgets.QHBoxLayout()
+        hint_row.setSpacing(6)
+        hint_row.setAlignment(Qt.AlignCenter)
+        phone_ico = QtWidgets.QLabel()
+        phone_ico.setPixmap(_pixmap_icon(_ico_phone, 14, MUTED))
+        self.hint = QtWidgets.QLabel("Scan this QR code on your phone to connect")
+        self.hint.setObjectName("caption")
+        self.hint.setWordWrap(True)
+        self.hint.setMinimumWidth(250)
+        self.hint.setAlignment(Qt.AlignCenter)
+        hint_row.addWidget(phone_ico)
+        hint_row.addWidget(self.hint)
+        ll.addLayout(hint_row)
+
+        # Glass pill row: wifi icon + address + compact network picker + Copy link
+        addr_pill = QtWidgets.QFrame()
+        addr_pill.setObjectName("glassPill")
+        addr_lay = QtWidgets.QHBoxLayout(addr_pill)
+        addr_lay.setContentsMargins(12, 5, 6, 5)
+        addr_lay.setSpacing(8)
+        wifi_ico = QtWidgets.QLabel()
+        wifi_ico.setPixmap(_pixmap_icon(_ico_wifi, 16, TEXT))
+        self.url = QtWidgets.QLabel("")
+        self.url.setObjectName("url")
+        self.url.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.net = GlassComboBox(compact=True)
+        self.net.setToolTip("Network address the phone should use")
+        self.net.activated.connect(lambda _i: self.refresh_qr())
+        copy = QtWidgets.QPushButton("Copy link")
+        copy.setObjectName("footerBtn")
+        copy.setIcon(_qicon(_ico_copy, 13, TEXT))
+        copy.setCursor(Qt.PointingHandCursor)
+        copy.clicked.connect(lambda: QtWidgets.QApplication.clipboard().setText(self.current_url()))
+        addr_lay.addWidget(wifi_ico)
+        addr_lay.addWidget(self.url, 1)
+        addr_lay.addWidget(self.net)
+        addr_lay.addWidget(copy)
+        ll.addWidget(addr_pill)
+
+        reset = QtWidgets.QPushButton("Reset pairing")
+        reset.setIcon(_qicon(_ico_refresh, 14, TEXT))
+        reset.setCursor(Qt.PointingHandCursor)
+        reset.setMinimumHeight(36)
+        reset.setToolTip("Creates a new code. Phones that paired before will need to scan again.")
+        reset.clicked.connect(self.reset_pairing)
+        ll.addWidget(reset)
+        ll.addStretch(1)
+
+        outer.addWidget(center, 0)
+
+        # ---- right column: player cards
+        right = QtWidgets.QVBoxLayout()
+        right.setSpacing(14)
+        self.cards = []
+        for i in range(len(self.server.players)):
+            names = self.cfg["keymaps"]
+            preset = "Custom" if str(i) in self.cfg["custom_maps"] else (names[i] if i < len(names) else "Arrows")
+            c = PlayerCard(i, preset)
+            c.preset_changed.connect(self.on_preset)
+            c.edit_keys.connect(self.on_edit_keys)
+            c.buzz.connect(lambda s: self.server.buzz(s))
+            c.kick.connect(lambda s: self.server.kick(s))
+            self.cards.append(c)
+            right.addWidget(c, 1)
+        outer.addLayout(right, 1)
+        return page
+
+    def _select_page(self, index):
+        self.stack.setCurrentIndex(index)
+        for i, (btn, _ico_fn) in enumerate(self._nav_items):
+            btn.setChecked(i == index)
+            btn.update()
+
+    # ---------- custom paint & frameless Windows snap/resize ----------
+    def paintEvent(self, _):
+        p = QtGui.QPainter(self)
+        p.setRenderHint(QtGui.QPainter.Antialiasing)
+        r = self.rect()
+        bg = QtGui.QRadialGradient(QPointF(r.width() * 0.5, r.height() * 0.42), max(r.width(), r.height()) * 0.72)
+        bg.setColorAt(0.0, QtGui.QColor("#141418"))
+        bg.setColorAt(0.55, QtGui.QColor(BG_MID))
+        bg.setColorAt(1.0, QtGui.QColor(BG_DEEP))
+        p.fillRect(r, bg)
+
+        # Subtle crimson ambient glow under sidebar top & center card
+        for cx, cy, rad, alpha in ((82, 175, 190, 26), (340, 220, 260, 14)):
+            rg = QtGui.QRadialGradient(QPointF(cx, cy), rad)
+            rg.setColorAt(0.0, QtGui.QColor(255, 45, 61, alpha))
+            rg.setColorAt(1.0, QtGui.QColor(255, 45, 61, 0))
+            p.fillRect(r, rg)
+
+    def toggle_maximize(self):
+        if self.isMaximized():
+            self.showNormal()
+        else:
+            self.showMaximized()
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        if sys.platform == "win32" and not self._win_framed:
+            self._win_framed = True
+            try:
+                hwnd = int(self.winId())
+                user32 = ctypes.windll.user32
+                GWL_STYLE = -16
+                WS_THICKFRAME = 0x00040000
+                WS_MAXIMIZEBOX = 0x00010000
+                WS_MINIMIZEBOX = 0x00020000
+                WS_CAPTION = 0x00C00000
+                style = user32.GetWindowLongW(hwnd, GWL_STYLE)
+                user32.SetWindowLongW(hwnd, GWL_STYLE, style | WS_THICKFRAME | WS_MAXIMIZEBOX | WS_MINIMIZEBOX | WS_CAPTION)
+            except Exception:
+                pass
+
+    def nativeEvent(self, eventType, message):
+        if sys.platform == "win32" and eventType == b"windows_generic_MSG":
+            try:
+                msg = wintypes.MSG.from_address(int(message))
+                if msg.message == 0x0083 and msg.wParam:  # WM_NCCALCSIZE: remove native frame while keeping snap
+                    if ctypes.windll.user32.IsZoomed(msg.hWnd):
+                        class _NCCALCSIZE_PARAMS(ctypes.Structure):
+                            _fields_ = [("rgrc", wintypes.RECT * 3), ("lppos", ctypes.c_void_p)]
+                        params = _NCCALCSIZE_PARAMS.from_address(msg.lParam)
+                        pad = ctypes.windll.user32.GetSystemMetrics(33) + ctypes.windll.user32.GetSystemMetrics(92)
+                        params.rgrc[0].left += pad
+                        params.rgrc[0].top += pad
+                        params.rgrc[0].right -= pad
+                        params.rgrc[0].bottom -= pad
+                    return True, 0
+                if msg.message == 0x0084:  # WM_NCHITTEST: native resize edges & caption snap
+                    gx = ctypes.c_short(msg.lParam & 0xFFFF).value
+                    gy = ctypes.c_short((msg.lParam >> 16) & 0xFFFF).value
+                    dpr = self.devicePixelRatioF()
+                    lx = gx / dpr
+                    ly = gy / dpr
+                    pos = self.mapFromGlobal(QtCore.QPoint(int(round(lx)), int(round(ly))))
+                    w, h = self.width(), self.height()
+                    m = 6
+                    if not self.isMaximized():
+                        left = pos.x() < m
+                        right = pos.x() >= w - m
+                        top = pos.y() < m
+                        bottom = pos.y() >= h - m
+                        if top and left:
+                            return True, 13
+                        if top and right:
+                            return True, 14
+                        if bottom and left:
+                            return True, 16
+                        if bottom and right:
+                            return True, 17
+                        if left:
+                            return True, 10
+                        if right:
+                            return True, 11
+                        if top:
+                            return True, 12
+                        if bottom:
+                            return True, 15
+                    tb_pos = self.titlebar.mapFromParent(pos)
+                    if self.titlebar.rect().contains(tb_pos):
+                        if not isinstance(self.titlebar.childAt(tb_pos), QtWidgets.QAbstractButton):
+                            return True, 2  # HTCAPTION
+            except Exception:
+                pass
+        return super().nativeEvent(eventType, message)
+
+    # ---------- pairing ----------
+    def refresh_networks(self, prefer=None):
+        ips = local_ips()
+        if self.hotspot_on and hotspot.HOTSPOT_IP not in ips:
+            ips.insert(0, hotspot.HOTSPOT_IP)
+        if self.hotspot_on:
+            prefer = hotspot.HOTSPOT_IP
+        cur = prefer or (self.net.currentText() if self.net.count() else None)
+        self.net.clear()
+        self.net.addItems(ips)
+        if cur in ips:
+            self.net.setCurrentText(cur)
+
+    def current_url(self):
+        ip = self.net.currentText() or "127.0.0.1"
+        return f"http://{ip}:{self.server.port}/?k={self.cfg['token']}"
+
+    def set_qr_mode(self, mode):
+        self.qr_mode = mode if (mode == "app" or self.hotspot_on) else "app"
+        self.btn_wifi.setChecked(self.qr_mode == "wifi")
+        self.btn_app.setChecked(self.qr_mode == "app")
+        self.seg_holder.setVisible(self.hotspot_on)
+        self.refresh_qr()
+
+    def refresh_qr(self):
+        hs = self.cfg["hotspot"]
+        if self.qr_mode == "wifi":
+            self.qr.set_text(hotspot.wifi_qr_payload(hs["ssid"], hs["password"]))
+            self.hint.setText(f"Point your camera here to join â€œ{hs['ssid']}â€, then switch to Open controller.")
+            self.url.setText(f"Password: {hs['password']}")
+        else:
+            self.qr.set_text(self.current_url())
+            self.hint.setText("Scan this QR code on your phone to connect")
+            self.url.setText(self.current_url().split("?")[0].replace("http://", "").rstrip("/"))
+        full = self.connected_count >= len(self.server.players)
+        self.qr.set_dim(f"{self.connected_count} of {len(self.server.players)} players connected.\n"
+                        "Disconnect one to add another." if full and self.qr_mode == "app" else "")
+
+    def reset_pairing(self):
+        self.cfg.reset_token()
+        self.refresh_qr()
+
+    # ---------- players ----------
+    def on_players(self, snaps):
+        self.connected_count = sum(1 for s in snaps if s["connected"])
+        for card, s in zip(self.cards, snaps):
+            card.set_info(s)
+        if self.hotspot_on and self.connected_count and self.qr_mode == "wifi":
+            self.set_qr_mode("app")
+        else:
+            self.refresh_qr()
+        self.statusBar().hide()
+
+    def on_state(self, slot, buttons, lx, ly):
+        if slot < len(self.cards):
+            self.cards[slot].view.set_state(buttons, lx, ly)
+
+    def on_preset(self, slot, name):
+        if name == "Custom":
+            self.on_edit_keys(slot)
+            return
+        self.cfg.set_preset(slot, name)
+        self.server.set_keymap(slot, self.cfg.keymap(slot))
+
+    def on_edit_keys(self, slot):
+        others = set()
+        for i in range(len(self.server.players)):
+            if i != slot:
+                others |= set(self.cfg.keymap(i).values())
+        dlg = KeyMapDialog(self, slot, self.cfg.keymap(slot), others)
+        if dlg.exec_() == QtWidgets.QDialog.Accepted:
+            self.cfg.set_custom(slot, dlg.mapping())
+            self.server.set_keymap(slot, self.cfg.keymap(slot))
+            self.cards[slot].combo.setCurrentText("Custom")
+        else:
+            names = self.cfg["keymaps"]
+            self.cards[slot].combo.setCurrentText("Custom" if str(slot) in self.cfg["custom_maps"] else names[slot])
+
