@@ -128,3 +128,21 @@ Pulsar/
 └── docs/
     └── screenshots/       # Real desktop and mobile screenshots plus live input GIF
 ```
+
+## Engineering highlights
+
+### 1. Idempotent 5-byte binary input protocol (no stuck keys)
+Event-based protocols (`keydown` / `keyup`) break down on Wi-Fi: a single dropped release packet leaves a character running off a cliff. Instead, `web/controller.html` packs the **entire** controller state into a 5-byte little-endian binary frame (`<u8 0x01><u16 buttons><i8 lx><i8 ly>`) and sends it on state changes plus a 400 ms heartbeat. On the server (`server.py`), `struct.unpack("<BHbb", msg.data)` parses each frame, a background watchdog clears buttons after `2.5 s` of silence, and `Injector.set_keys()` diffs the union of all connected players' desired keys — releasing keys before pressing new ones. A late, dropped, or duplicate packet can never leave a key stuck.
+
+### 2. Win32 `SendInput` with hardware scancodes
+Many games and emulators read DirectInput or RawInput and ignore virtual-key events (`wVk`). `inject.py` maps supported keys (`a–z`, `0–9`, arrows, `space`, `shift`, `ctrl`, `alt`, `enter`, `esc`, `tab`, `backspace`) to IBM set-1 hardware scancodes with extended-key flags (`0x0001` for arrow keys), sets `KEYEVENTF_SCANCODE` (`0x0008`), and calls `ctypes.windll.user32.SendInput` directly with zero extra packages. On non-Windows platforms, or with `--dry-run`, `Injector` transparently logs key transitions instead of calling Win32 APIs.
+
+### 3. Dependency-free Windows Mobile Hotspot control
+When no Wi-Fi router is available, `hotspot.py` invokes the built-in WinRT `NetworkOperatorTetheringManager` API through Windows PowerShell 5.1 (`CREATE_NO_WINDOW`) to query status, configure SSID/passphrase, and toggle the hotspot. It avoids bundling WinRT Python wheels or C++ bindings, executes off the Qt main thread via `Bridge.hotspot`, maps cryptic WinRT errors (such as `START_WiFiDeviceOff` or `NO_PROFILE`) to plain-language guidance, and switches the QR widget between **Join Wi-Fi** (`WIFI:T:WPA;...`) and **Open controller** automatically.
+
+### 4. Browser-side responsiveness, wake lock, and iOS haptics over plain HTTP
+Mobile browsers restrict several APIs on insecure `http://` LAN origins and hijack rapid thumb gestures. `web/controller.html` handles these constraints without requiring local TLS certificates:
+- **Rolling-thumb controls:** Uses Pointer Events with `setPointerCapture` and reference-counted button presses (`counts[name]`) so sliding a thumb across ABXY or lifting one of two fingers never drops an active input.
+- **Screen wake lock fallback:** Requests `navigator.wakeLock` when available and falls back to playing a tiny silent `2×2` looping `<canvas>` video stream so the screen stays awake over plain HTTP.
+- **iOS 17.4+ haptics:** Uses `navigator.vibrate` on supporting browsers and triggers a hidden `<input type="checkbox" switch>` element on iOS Safari to produce a native tactile tick.
+- **Single-port auto-fallback:** `server.py` serves both HTTP and `/ws` on one port and automatically scans `port..port+19` (default `7878–7897`) if another app holds the port.
