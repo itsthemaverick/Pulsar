@@ -3,7 +3,7 @@
 Turn any phone into a low-latency game controller for your PC. Scan a QR code and play — no mobile app install required.
 
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4?style=flat-square)
-![Python](https://img.shields.io/badge/python-3.12%20(3.9%2B)-3776AB?style=flat-square)
+![Python](https://img.shields.io/badge/python-3.12-3776AB?style=flat-square)
 ![UI](https://img.shields.io/badge/GUI-PyQt5-41CD52?style=flat-square)
 ![Transport](https://img.shields.io/badge/transport-WebSocket%20binary-111116?style=flat-square)
 ![License](https://img.shields.io/badge/license-not%20yet%20specified-lightgrey?style=flat-square)
