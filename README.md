@@ -270,3 +270,40 @@ Tap **Customize** in the top-right corner of the mobile controller to configure:
 - **Buttons:** Tap two slots in the swap diamond or pick **Xbox order** / **Nintendo order**; toggle **Turbo A** or **Turbo B** (`~8 Hz` pulse).
 - **Haptics:** Off, Light, Medium, Strong, or **Test**.
 - **Session:** **Leave game** sends a clean `bye` frame so your slot frees immediately instead of waiting for the 30-second reservation timeout.
+
+## Roadmap and known limitations
+
+### Known limitations
+- **Windows-only input and hotspot control:** Key injection (`SendInput`) and Mobile Hotspot tethering (WinRT) only work on Windows 10/11. Other OSes run in dry-run logging mode without hotspot support.
+- **Keyboard emulation only:** Pulsar injects keyboard scancodes rather than virtual XInput/Xbox controllers, so analog stick tilt (`lx`, `ly`) is visualized on the desktop and quantized to 8-way directional keys in games.
+- **UI layout past 2–4 players:** `max_players` in `config.json` dynamically scales server slots, colors, and keymaps, but the desktop window stacks player cards vertically (designed for 2 players) and the mobile "full" message still reads `"Both player slots are taken"`.
+- **Minor QR toggle clipping at minimum card width:** When Windows Mobile Hotspot is active, the **Open controller** segmented button in the pairing card header slightly truncates its final letter (`"Open controlle"`) at the default window width.
+- **Plain HTTP LAN transport:** Traffic stays on the local Wi-Fi network and is authenticated by the pairing token, but HTTP/WebSocket frames are not TLS-encrypted.
+- **No continuous vibration API on iOS Safari:** iOS browsers lack `navigator.vibrate`, so haptics fall back to a single native tick per press on iOS 17.4+ via a hidden switch input.
+
+### Potential next steps (from code comments and observed gaps)
+- Adapt the desktop player grid layout and keyboard-key supply for `max_players > 2` (and generalize the `"Both player slots are taken"` message in `web/controller.html`).
+- Widen the **Scan to play** segmented toggle or shorten its label so **Open controller** never clips during hotspot mode.
+- Add a repository `LICENSE` file compatible with bundled dependencies (see below).
+
+## References, inspiration and credits
+
+All icons and controller graphics are drawn programmatically in code (`gui.py` and `make_icon.py`), and typography uses built-in system fonts (`Segoe UI Variable` / `Segoe UI` / platform rounded fonts). No external image, icon, font, or audio files are bundled.
+
+| Name | Link | What was used | License |
+| --- | --- | --- | --- |
+| **PyQt5** | [riverbankcomputing.com](https://www.riverbankcomputing.com/software/pyqt/) | Desktop GUI, vector painter, HiDPI icons, system tray, and Qt signal bridge | **GPL v3** (see licensing note below) |
+| **aiohttp** | [docs.aiohttp.org](https://docs.aiohttp.org/) | Embedded async HTTP server and binary WebSocket endpoint | Apache-2.0 AND MIT |
+| **segno** | [segno.readthedocs.io](https://segno.readthedocs.io/) | Pure-Python QR code matrix generator for pairing and Wi-Fi QR codes | BSD License |
+| **PyInstaller** | [pyinstaller.org](https://pyinstaller.org/) | Packaging `main.py` and `web/` into `dist/Pulsar/` | GPLv2-or-later with bootloader exception |
+| **Inno Setup** | [jrsoftware.org](https://jrsoftware.org/isinfo.php) | Compiling `installer/pulsar.iss` into `Pulsar-Setup.exe` (build-time tool) | Inno Setup License (freeware, BSD-style; commercial users asked to buy a license) |
+| **Windows Win32 `SendInput` & WinRT Tethering API** | [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-sendinput) | Hardware scancode injection and built-in Mobile Hotspot control | Windows OS system APIs |
+| **Retro WiFi Pad** *(legacy local reference)* | *(no link in repo)* | Comment in `web/controller.html` line 396 migrates older `localStorage` preferences from `retroPadPrefs` | Internal / prior iteration reference |
+
+## License and contact
+
+> **Licensing notice:** This repository does not currently contain a `LICENSE` file, so all rights default to the author until one is added. Because Pulsar imports **PyQt5** (distributed under **GPL v3**), publishing or redistributing compiled binaries (such as `Pulsar-Setup.exe`) requires complying with GPL v3 obligations (or purchasing a commercial PyQt5 license).
+
+- **Author:** [itsthemaverick](https://github.com/itsthemaverick)
+- **Repository:** [github.com/itsthemaverick/Pulsar](https://github.com/itsthemaverick/Pulsar)
+- **Issues & feedback:** Open an issue on [GitHub Issues](https://github.com/itsthemaverick/Pulsar/issues)
