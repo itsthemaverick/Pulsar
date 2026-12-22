@@ -63,3 +63,68 @@ Playing local multiplayer games on a PC usually requires spare hardware controll
 ![Pulsar mobile Customize modal showing themes, direction control modes, and layout options](docs/screenshots/mobile-customize.png)
 
 *In-browser **Customize** menu for themes, stick mode, layout controls, pad size, dead zone, ABXY swap, turbo, and haptics.*
+
+## Tech stack
+
+| Layer | Technology | Why it was chosen |
+| --- | --- | --- |
+| Desktop UI | **PyQt5** (`>=5.15`) | Enables custom-painted glassmorphic cards, HiDPI vector icons, live 60Hz+ controller replicas, frameless Windows snap/resize via `nativeEvent`, and system tray integration in a single toolkit. |
+| HTTP + WebSocket server | **aiohttp** (`>=3.9`) | Serves the controller HTML page, web manifest, and low-overhead binary WebSocket (`/ws`) from a single `asyncio` thread and single port (default `7878`). |
+| QR generation | **segno** (`>=1.6`) | Pure-Python QR generator with zero Pillow/imaging dependencies; returns a boolean matrix painted straight onto the PyQt5 canvas for razor-sharp rendering at any DPI. |
+| Key injection | **Windows `SendInput`** (`ctypes`) | Standard Win32 API sending set-1 hardware scancodes with no extra drivers or third-party packages; works across DirectInput, RawInput, emulators, and browsers. |
+| Hotspot bridge | **WinRT via PowerShell 5.1** | Controls `NetworkOperatorTetheringManager` built into Windows 10/11 without extra Python packages or native C++ extensions. |
+| Mobile controller | **Single-file HTML/CSS/JS** (`web/controller.html`) | Zero build step, zero external assets, instant loading over local Wi-Fi, Pointer Events with `setPointerCapture`, CSS variable themes, and `localStorage` persistence. |
+| Packaging | **PyInstaller** + **Inno Setup 6/7** | Bundles Python, PyQt5, aiohttp, segno, and `web/` into a standalone Windows executable and a modern x64 per-user/system installer (`Pulsar-Setup.exe`). |
+
+## Architecture
+
+Pulsar splits cleanly into a **Qt desktop main thread** and an **`asyncio` server daemon thread**, bridged by Qt signals (`Bridge`). Incoming WebSocket input frames update each player's state and immediately recompute the union of all desired OS keys via a thread-safe `Injector`. Windows Mobile Hotspot operations run on short-lived background threads so PowerShell never blocks the UI.
+
+```mermaid
+flowchart LR
+    Phone["Phone Browser (web/controller.html)"]
+    subgraph PC["Pulsar Desktop (Windows 10/11)"]
+        Server["PulsarServer (aiohttp :7878)"]
+        Config["Config (%APPDATA%/Pulsar/config.json)"]
+        Inject["Injector (Win32 SendInput scancodes)"]
+        Bridge["Bridge (Qt pyqtSignal)"]
+        GUI["PulsarWindow (PyQt5 main thread)"]
+        Hotspot["hotspot.py (PowerShell WinRT)"]
+    end
+    Game["Active Game / Emulator / Browser"]
+
+    Phone -- "HTTP GET / and /manifest.webmanifest" --> Server
+    Phone -- "5-byte binary WS frames (400 ms heartbeat)" --> Server
+    Server -- "JSON: welcome, pong, hap, kick, full" --> Phone
+    Server -- "Union of pressed keys" --> Inject
+    Inject -- "Set-1 hardware scancodes" --> Game
+    Server -- "players and state signals" --> Bridge
+    Bridge --> GUI
+    GUI -- "Start / stop / status thread" --> Hotspot
+    Config <--> Server
+    Config <--> GUI
+```
+
+### Project layout
+
+```text
+Pulsar/
+├── main.py                # Entry point: AppUserModelID, QLockFile single instance, tray, shutdown cleanup
+├── config.py              # Persistent JSON config in %APPDATA%/Pulsar (presets, custom maps, token)
+├── server.py              # aiohttp HTTP + WebSocket server, binary protocol, watchdog, slot reservations
+├── inject.py              # Win32 SendInput hardware scancode injector (no-op logger on non-Windows)
+├── hotspot.py             # Windows 10/11 Mobile Hotspot control via built-in WinRT PowerShell API
+├── gui.py                 # PyQt5 frameless UI, vector icons, QR widget, ControllerView, KeyMapDialog
+├── make_icon.py           # Generates multi-resolution icon.ico (16–256 px) and icon.png from gui.draw_icon
+├── web/
+│   └── controller.html    # Self-contained mobile controller (6 themes, D-pad/stick, haptics, wake lock)
+├── installer/
+│   └── pulsar.iss         # Inno Setup 7 script for Pulsar-Setup.exe (optional autostart, icon refresh)
+├── build.bat              # Builds icon assets, PyInstaller dist/, and Inno Setup installer
+├── clear_icon_cache.bat   # Utility to rebuild Windows Explorer's icon cache after icon updates
+├── Pulsar.spec            # PyInstaller build specification
+├── requirements.txt       # Runtime Python dependencies (PyQt5, aiohttp, segno)
+├── icon.ico / icon.png    # Generated application icons
+└── docs/
+    └── screenshots/       # Real desktop and mobile screenshots plus live input GIF
+```
