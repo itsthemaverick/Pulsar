@@ -146,3 +146,127 @@ Mobile browsers restrict several APIs on insecure `http://` LAN origins and hija
 - **Screen wake lock fallback:** Requests `navigator.wakeLock` when available and falls back to playing a tiny silent `2×2` looping `<canvas>` video stream so the screen stays awake over plain HTTP.
 - **iOS 17.4+ haptics:** Uses `navigator.vibrate` on supporting browsers and triggers a hidden `<input type="checkbox" switch>` element on iOS Safari to produce a native tactile tick.
 - **Single-port auto-fallback:** `server.py` serves both HTTP and `/ws` on one port and automatically scans `port..port+19` (default `7878–7897`) if another app holds the port.
+
+## Installation
+
+### Prerequisites
+
+- **OS:** Windows 10 or Windows 11 (64-bit) for key injection and Mobile Hotspot control.
+- **Python:** Python 3 (verified in a clean virtual environment with **Python 3.12.4**).
+- **Runtime packages** (installed from `requirements.txt`):
+  - `PyQt5>=5.15` (verified with `5.15.11`)
+  - `aiohttp>=3.9` (verified with `3.14.5`)
+  - `segno>=1.6` (verified with `1.6.6`)
+- **Optional (for building the Windows installer):** [PyInstaller](https://pyinstaller.org/) (`pyinstaller`) and [Inno Setup 6 or 7](https://jrsoftware.org/isinfo.php).
+
+### Run from source
+
+```powershell
+git clone https://github.com/itsthemaverick/Pulsar.git
+cd Pulsar
+
+# Recommended: isolate dependencies in a virtual environment
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+pip install -r requirements.txt
+py -3 main.py
+```
+
+Pass `--dry-run` to log key events to the console instead of pressing real OS keys, or `--minimized` to start directly in the system tray:
+
+```powershell
+py -3 main.py --dry-run
+py -3 main.py --minimized
+```
+
+### Build the Windows installer
+
+1. Install **Inno Setup 6 or 7**.
+2. From the repository root, run:
+
+```bat
+build.bat
+```
+
+`build.bat` installs `requirements.txt` and `pyinstaller`, regenerates `icon.ico` and `icon.png` via `make_icon.py`, bundles `dist\Pulsar\` with PyInstaller, and compiles `installer\Output\Pulsar-Setup.exe`.
+
+<details>
+<summary><strong>Configuration file and CLI options</strong></summary>
+
+Pulsar requires **no environment variables or API keys**. It creates and maintains a JSON configuration file automatically at:
+
+- **Windows:** `%APPDATA%\Pulsar\config.json`
+- **macOS / Linux:** `~/.config/Pulsar/config.json`
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `port` | `7878` | Starting TCP port for HTTP + WebSocket (auto-scans `port` to `port + 19` if busy). |
+| `max_players` | `2` | Maximum simultaneous controller slots (see Known limitations below before raising past 4). |
+| `token` | *(random)* | Private URL token included in the pairing QR code; rotate via **Reset pairing**. |
+| `keymaps` | `["Arrows", "WASD"]` | Default preset name per player slot. |
+| `custom_maps` | `{}` | Per-slot custom keymap overrides (keys are string slot indices, e.g. `"0"`). |
+| `hotspot.ssid` | `"Pulsar"` | Windows Mobile Hotspot network name. |
+| `hotspot.password` | *(random hex)* | Hotspot WPA passphrase (minimum 8 alphanumeric characters). |
+| `reserve_seconds` | `30` | Seconds a dropped phone keeps its slot before another device can claim it. |
+
+| CLI flag | Effect |
+| --- | --- |
+| `--dry-run` | Prints `[inject] down/up <key>` to stdout instead of sending Win32 `SendInput` events. |
+| `--minimized` | Launches straight to the system tray without showing the main window. |
+
+</details>
+
+<details>
+<summary><strong>OS differences and common errors</strong></summary>
+
+**OS differences**
+
+- **Windows 10/11:** Full support (hardware scancode injection, Mobile Hotspot control, frameless Aero snap/resize, system tray).
+- **macOS / Linux:** The UI, HTTP/WebSocket server, and QR code run for development and testing, but `inject.py` falls back to a dry-run console logger and `hotspot.py` reports that hotspot control is Windows-only.
+
+**Common errors**
+
+| Symptom | Cause and fix |
+| --- | --- |
+| `Could not open a network port` | Ports `7878–7897` are all busy. Close the app using them or set a different `port` in `config.json`. |
+| Phone cannot load the QR URL | Ensure PC and phone are on the same Wi-Fi (or connected to Pulsar's hotspot), check that Windows Firewall allows Python/`Pulsar.exe` on private networks, and pick the right IP from the dropdown next to the URL. |
+| `403: Scan the QR code in Pulsar on your PC.` | The link is missing the current pairing token (for example after clicking **Reset pairing**). Re-scan the QR code. |
+| `Turn Wi-Fi on first` / `NO_PROFILE` on Hotspot | Windows Mobile Hotspot requires the Wi-Fi adapter to be enabled and an active network profile (Wi-Fi or Ethernet) to exist before tethering can start. |
+| Keys do not register in a game | Click the game window to focus it. Pulsar injects keys into whichever window is currently in front. Elevated (admin) games may require running Pulsar as administrator. |
+| Old icon shown in Explorer after rebuilding | Run `clear_icon_cache.bat` or refresh via `ie4uinit.exe -show`. |
+
+</details>
+
+## Usage and controls
+
+### Quick start
+
+1. Launch **Pulsar** on your PC.
+2. Scan the QR code on the **Home** tab with your phone camera (Android or iPhone). If you have no router, click **Start hotspot**, scan **Join Wi-Fi**, then switch to **Open controller**.
+3. Rotate your phone to **landscape** and tap **Full screen** if desired.
+4. Click your game, emulator, or browser window on the PC so it has focus, then play.
+5. Closing the Pulsar window hides it to the system tray. Right-click the tray icon and choose **Quit** to exit cleanly.
+
+### Default keyboard presets
+
+| Button | Arrows (P1) | WASD (P2) | IJKL (P3) |
+| --- | --- | --- | --- |
+| D-pad (Up / Down / Left / Right) | `up` / `down` / `left` / `right` | `w` / `s` / `a` / `d` | `i` / `k` / `j` / `l` |
+| **A** / **B** | `space` / `shift` | `f` / `g` | `n` / `m` |
+| **X** / **Y** | `z` / `x` | `r` / `t` | `u` / `o` |
+| **L** / **R** shoulders | `c` / `v` | `q` / `e` | `7` / `9` |
+| **Start** / **Select** | `enter` / `esc` | `tab` / `backspace` | `8` / `0` |
+
+Click **Edit keys** on any player card to customize all 12 buttons. Pulsar warns immediately if a key is assigned twice on the same pad or overlaps another player's keymap.
+
+### Phone controller customization
+
+Tap **Customize** in the top-right corner of the mobile controller to configure:
+
+- **Theme:** Pulsar, SNES Dark, Game Boy, Cyber Neon, Famicom, or Stealth OLED.
+- **Direction control:** Slide D-pad (drag smoothly across directions), Analog stick (8-way + axis vector), or Tap D-pad (individual buttons).
+- **Layout:** Left-handed mirror mode, L/R shoulder buttons, **Move pads** drag-to-reposition mode, **Reset layout**, pad size (`70%–130%`), and direction dead zone (`5%–30%`).
+- **Buttons:** Tap two slots in the swap diamond or pick **Xbox order** / **Nintendo order**; toggle **Turbo A** or **Turbo B** (`~8 Hz` pulse).
+- **Haptics:** Off, Light, Medium, Strong, or **Test**.
+- **Session:** **Leave game** sends a clean `bye` frame so your slot frees immediately instead of waiting for the 30-second reservation timeout.
